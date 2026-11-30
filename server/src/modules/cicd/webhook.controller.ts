@@ -102,12 +102,12 @@ export async function handleGitHubWebhook(
           'GitHub webhook HMAC signature verification failed',
         );
 
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deliveryId || '');
         await logAction({
-          actorId: 'system',
           action: 'webhook.signature_failed',
           resourceType: 'webhook',
-          resourceId: deliveryId || 'unknown',
-          payload: { event, ip: req.ip },
+          resourceId: isUuid ? deliveryId : undefined,
+          payload: { actor: 'system', deliveryId: deliveryId || 'unknown', event, ip: req.ip },
         });
 
         return res.status(401).json({ error: 'Invalid webhook signature' });

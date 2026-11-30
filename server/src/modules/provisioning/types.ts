@@ -71,6 +71,7 @@ export interface ProvisioningJobData {
   requestedVcpu?: number;
   requestedMemoryGiB?: number;
   workloadProfile?: 'bursty' | 'balanced' | 'compute' | 'memory';
+  expectedDurationHours?: number;
   ownerId: string;
   triggeredBy: string;
   repositoryUrl?: string | null;
@@ -88,6 +89,7 @@ export interface TerraformOutput {
 
 export interface TerraformRunResult {
   success: boolean;
+  initFailed?: boolean;
   outputs?: Record<string, TerraformOutput>;
   error?: string;
   logs?: string;

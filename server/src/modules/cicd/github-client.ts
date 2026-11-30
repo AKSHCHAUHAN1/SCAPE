@@ -13,6 +13,8 @@
 
 import { Octokit } from '@octokit/rest';
 import crypto from 'node:crypto';
+import { config } from '../../config/index.js';
+import { AppError } from '../../middleware/errorHandler.js';
 import { logger } from '../../utils/logger.js';
 import { createAuthenticatedOctokit } from './github-app-auth.js';
 import type {
@@ -71,12 +73,16 @@ export class GitHubIntegrator {
   private async requireOctokit(owner?: string): Promise<Octokit> {
     const octokit = await createAuthenticatedOctokit(owner);
     if (!octokit) {
-      throw new Error('GitHub App credentials are required to access the selected repository.');
+      throw new AppError(
+        422,
+        'GITHUB_AUTH_NOT_CONFIGURED',
+        'GitHub App credentials are required to access the selected repository.',
+      );
     }
     return octokit;
   }
 
-  /** Verify app access and return immutable repository identifiers for OIDC trust. */
+  /** Verify repository access and return immutable repository identifiers for OIDC trust. */
   async getRepositoryMetadata(repoUrl: string): Promise<{
     htmlUrl: string;
     fullName: string;
@@ -84,8 +90,28 @@ export class GitHubIntegrator {
     repositoryId: number;
   }> {
     const parsed = this.parseRepoUrl(repoUrl);
-    if (!parsed) throw new Error('Enter a valid https://github.com/owner/repository URL.');
-    const octokit = await this.requireOctokit(parsed.owner);
+    if (!parsed) {
+      throw new AppError(
+        422,
+        'INVALID_REPOSITORY_URL',
+        'Enter a valid https://github.com/owner/repository URL.',
+      );
+    }
+    let octokit = await createAuthenticatedOctokit(parsed.owner);
+    if (!octokit) {
+      if (config.nodeEnv === 'production') {
+        throw new AppError(
+          422,
+          'GITHUB_AUTH_NOT_CONFIGURED',
+          'GitHub App credentials are required to access the selected repository.',
+        );
+      }
+      logger.debug(
+        { owner: parsed.owner, repo: parsed.repo },
+        'No GitHub authentication configured; using unauthenticated Octokit for public repository metadata lookup',
+      );
+      octokit = new Octokit();
+    }
     const { data } = await withRetry(
       () => octokit.repos.get({ owner: parsed.owner, repo: parsed.repo }),
       'getRepositoryMetadata',

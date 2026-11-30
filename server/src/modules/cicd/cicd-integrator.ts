@@ -184,11 +184,11 @@ export class CicdIntegrator {
 
     try {
       await logAction({
-        actorId: 'system',
         action: 'cicd.integrated',
         resourceType: 'service',
         resourceId: serviceId,
         payload: {
+          actor: 'system',
           templateId,
           templateType,
           workflowCommitted: result.workflowCommitted,

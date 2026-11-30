@@ -83,6 +83,7 @@ export class TerraformRunner {
   ): Promise<TerraformRunResult> {
     const startTime = Date.now();
     const allLogs: string[] = [];
+    let initialized = false;
 
     try {
       // 1. Init with backend config
@@ -92,6 +93,7 @@ export class TerraformRunner {
       // 2. Select or create workspace
       const wsResult = await this.selectOrNewWorkspace(workspace, env);
       allLogs.push('=== WORKSPACE SELECT ===\n' + wsResult.logs);
+      initialized = true;
 
       // 3. Write variables to temporary tfvars file
       const varsPath = path.join(this.moduleDir, `${workspace}.auto.tfvars.json`);
@@ -129,7 +131,8 @@ export class TerraformRunner {
       logger.error({ err: err.message, workspace }, 'Terraform apply failed');
       return {
         success: false,
-        error: this.parseTerraformError(err.stdout || err.logs || err.message),
+        initFailed: !initialized,
+        error: this.parseTerraformError(err.logs || err.stdout || err.message),
         logs: sanitizeTerraformLogs(allLogs.join('\n\n')),
         durationMs: Date.now() - startTime,
       };
@@ -173,7 +176,7 @@ export class TerraformRunner {
       logger.error({ err: err.message, workspace }, 'Terraform destroy failed');
       return {
         success: false,
-        error: this.parseTerraformError(err.stdout || err.logs || err.message),
+        error: this.parseTerraformError(err.logs || err.stdout || err.message),
         logs: sanitizeTerraformLogs(allLogs.join('\n\n')),
         durationMs: Date.now() - startTime,
       };
@@ -217,7 +220,7 @@ export class TerraformRunner {
     } catch (err: any) {
       return {
         success: false,
-        error: this.parseTerraformError(err.stdout || err.message),
+        error: this.parseTerraformError(err.logs || err.stdout || err.message),
         durationMs: Date.now() - startTime,
       };
     }
@@ -239,7 +242,7 @@ export class TerraformRunner {
     const backendArgs = getBackendConfigArgs(serviceId);
     const result = await this.exec(
       'init',
-      ['-input=false', '-reconfigure', ...backendArgs],
+      ['-input=false', '-no-color', '-reconfigure', ...backendArgs],
       env,
       INIT_TIMEOUT_MS,
     );
@@ -255,10 +258,10 @@ export class TerraformRunner {
     env: NodeJS.ProcessEnv,
   ): Promise<{ logs: string }> {
     try {
-      const result = await this.exec('workspace', ['select', workspace], env, 30_000);
+      const result = await this.exec('workspace', ['select', '-no-color', workspace], env, 30_000);
       return { logs: result.combined };
     } catch {
-      const result = await this.exec('workspace', ['new', workspace], env, 30_000);
+      const result = await this.exec('workspace', ['new', '-no-color', workspace], env, 30_000);
       return { logs: result.combined };
     }
   }
@@ -359,8 +362,11 @@ export class TerraformRunner {
    * Extracts diagnostic messages with severity=error.
    */
   private parseTerraformError(output: string): string {
+    // Strip ANSI escape sequences so CLI errors render cleanly in logs and UI
+    const clean = output.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').trim();
+
     try {
-      const lines = output.split('\n').filter((l) => l.trim().length > 0);
+      const lines = clean.split('\n').filter((l) => l.trim().length > 0);
       const errors: string[] = [];
 
       for (const line of lines) {
@@ -387,11 +393,19 @@ export class TerraformRunner {
       // Fall through
     }
 
+    // Prefer stderr section when present so non-JSON CLI errors (e.g. terraform init)
+    // surface the actual Error instead of preceding stdout warnings.
+    const stderrMarker = '--- STDERR ---';
+    const stderrIdx = clean.indexOf(stderrMarker);
+    const relevant = stderrIdx >= 0
+      ? clean.slice(stderrIdx + stderrMarker.length).trim()
+      : clean;
+
     // Truncate raw output if too long
-    if (output.length > 2000) {
-      return output.slice(0, 2000) + '... [truncated]';
+    if (relevant.length > 2000) {
+      return relevant.slice(0, 2000) + '... [truncated]';
     }
 
-    return output;
+    return relevant;
   }
 }

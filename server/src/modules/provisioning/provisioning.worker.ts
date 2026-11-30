@@ -356,6 +356,29 @@ export async function processProvisioningJob(job: Job<ProvisioningJobData>) {
           { jobId, serviceId, serviceEndpoint, durationMs: result.durationMs },
           'Provisioning completed successfully',
         );
+      } else if (result.initFailed) {
+        // ── Init/workspace failed before any resources were created → skip destroy rollback ──
+        const safeError = sanitizeTerraformLogs(result.error || 'Terraform initialization failed', 12_000);
+        logger.warn(
+          { jobId, serviceId, error: safeError },
+          'Terraform initialization failed before apply; skipping destroy rollback',
+        );
+
+        await updateJobStatus(jobId, 'failed', {
+          errorMessage: safeError,
+          terraformLogs: sanitizedLogs,
+        });
+        await updateServiceStatus(serviceId, 'failed');
+
+        await logAction({
+          actorId: triggeredBy,
+          action: 'job.failed',
+          resourceType: 'provisioning_job',
+          resourceId: jobId,
+          payload: { error: safeError, stage: 'init' },
+        });
+
+        throw new Error(`Provisioning failed: ${safeError}`);
       } else {
         // ── Apply failed → initiate rollback ──
         const safeError = sanitizeTerraformLogs(result.error || 'Terraform apply failed', 12_000);

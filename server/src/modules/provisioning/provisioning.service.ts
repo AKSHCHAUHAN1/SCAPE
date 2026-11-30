@@ -90,16 +90,23 @@ export async function retryJob(jobId: string, userId: string) {
   // Get template path
   const templateResult = await query(
     'SELECT terraform_module_path, template_type FROM service_templates WHERE id = $1',
-    [service.templateId]
+    [service.templateId],
   );
+  if (!templateResult.rowCount || templateResult.rowCount === 0) {
+    throw new AppError(404, 'TEMPLATE_NOT_FOUND', 'Service template not found');
+  }
 
-  // Update job status
+  // Update job and service status
   const updateResult = await query<JobRow>(
     `UPDATE provisioning_jobs 
      SET status = 'queued', error_message = NULL, started_at = NULL, completed_at = NULL
      WHERE id = $1
      RETURNING *`,
     [job.id],
+  );
+  await query(
+    `UPDATE services SET status = 'pending', updated_at = NOW() WHERE id = $1`,
+    [service.id],
   );
 
   // Enqueue job again
@@ -110,12 +117,15 @@ export async function retryJob(jobId: string, userId: string) {
     templateId: service.templateId,
     templateType: templateResult.rows[0].template_type,
     terraformModulePath: templateResult.rows[0].terraform_module_path,
+    repositoryUrl: service.repositoryUrl,
     region: service.region,
     environment: service.environment,
     computeMode: service.computeMode ?? 'fargate',
     ec2InstanceType: service.ec2InstanceType ?? undefined,
     requestedVcpu: service.requestedVcpu ?? 1,
     requestedMemoryGiB: service.requestedMemoryGiB ?? 2,
+    workloadProfile: service.workloadProfile,
+    expectedDurationHours: service.expectedDurationHours,
     ownerId: userId,
     triggeredBy: userId,
   });

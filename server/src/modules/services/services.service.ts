@@ -1,9 +1,12 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { query } from '../../database/index.js';
 import { AppError } from '../../middleware/errorHandler.js';
 import { provisioningQueue } from '../../queue/index.js';
 import { logAction } from '../audit/audit.service.js';
 import { GitHubIntegrator } from '../cicd/github-client.js';
 import { GitHubInstallationNotFoundError } from '../cicd/github-app-auth.js';
+import { cleanupEnvironment, getProjectRoot } from '../provisioning/environment-generator.js';
 import type { CreateServiceInput } from './services.schema.js';
 
 interface ServiceRow {
@@ -97,12 +100,16 @@ export async function createService(
   }
 
   // Check duplicate service name for this account.
-  const existing = await query(
-    'SELECT id FROM services WHERE name = $1 AND owner_id = $2',
+  const existing = await query<{ id: string; status: string }>(
+    'SELECT id, status FROM services WHERE name = $1 AND owner_id = $2',
     [input.name, userId],
   );
   if (existing.rowCount && existing.rowCount > 0) {
-    throw new AppError(409, 'SERVICE_EXISTS', 'A service with this name already exists in your team');
+    throw new AppError(
+      409,
+      'SERVICE_EXISTS',
+      `A service named "${input.name}" already exists in your account (status: ${existing.rows[0].status}). Please choose a different name.`,
+    );
   }
 
   // Create service record (status: pending)
@@ -307,6 +314,16 @@ export async function getServiceHealth(serviceId: string, ownerId: string) {
   }
 }
 
+async function hasInitializedTerraformState(serviceId: string): Promise<boolean> {
+  const envDir = path.join(getProjectRoot(), 'terraform', 'environments', serviceId);
+  try {
+    await fs.access(path.join(envDir, '.terraform', 'terraform.tfstate'));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Delete (decommission) a service.
  */
@@ -321,6 +338,31 @@ export async function deleteService(serviceId: string, userId: string) {
   }
   if (service.status === 'pending' || service.status === 'provisioning') {
     throw new AppError(409, 'PROVISIONING_IN_PROGRESS', 'Wait for provisioning to finish before decommissioning this service');
+  }
+
+  // If provisioning failed before any Terraform backend state or AWS infrastructure was created,
+  // clean up locally and mark decommissioned without requiring AWS destroy credentials.
+  if (service.status === 'failed' && !service.infrastructureStartedAt && !(await hasInitializedTerraformState(serviceId))) {
+    await cleanupEnvironment(serviceId);
+    await query(
+      `UPDATE services
+       SET status = 'decommissioned', infrastructure_decommissioned_at = NOW(), updated_at = NOW()
+       WHERE id = $1`,
+      [serviceId],
+    );
+    await logAction({
+      actorId: userId,
+      action: 'service.decommissioned',
+      resourceType: 'service',
+      resourceId: serviceId,
+      payload: { previousStatus: service.status, skippedTerraformDestroy: true },
+    });
+
+    return {
+      message: 'Service decommissioned (no cloud infrastructure was provisioned)',
+      serviceId,
+      status: 'decommissioned',
+    };
   }
 
   const template = await query<{ terraform_module_path: string }>(
