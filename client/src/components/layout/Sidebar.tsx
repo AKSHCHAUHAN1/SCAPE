@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import {
   Activity,
   BarChart3,
@@ -17,12 +17,41 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ mobileNavOpen = false, onNavigate }) => {
+  const { pathname } = useLocation();
+
   const navItems = [
-    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/services', label: 'Service Catalog', icon: Boxes, end: true },
-    { to: '/services/new', label: 'Create Service', icon: Plus },
-    { to: '/costs', label: 'Cost Dashboard', icon: BarChart3 },
-    { to: '/profile', label: 'Account', icon: UserRound },
+    {
+      to: '/dashboard',
+      label: 'Dashboard',
+      icon: LayoutDashboard,
+      isActiveMatch: (path: string) => path === '/dashboard',
+    },
+    {
+      to: '/services',
+      label: 'Service Catalog',
+      icon: Boxes,
+      isActiveMatch: (path: string) =>
+        path === '/services' ||
+        (path.startsWith('/services/') && path !== '/services/new' && !path.endsWith('/costs')),
+    },
+    {
+      to: '/services/new',
+      label: 'Create Service',
+      icon: Plus,
+      isActiveMatch: (path: string) => path === '/services/new',
+    },
+    {
+      to: '/costs',
+      label: 'Cost Dashboard',
+      icon: BarChart3,
+      isActiveMatch: (path: string) => path === '/costs' || path.endsWith('/costs'),
+    },
+    {
+      to: '/profile',
+      label: 'Account',
+      icon: UserRound,
+      isActiveMatch: (path: string) => path === '/profile',
+    },
   ];
 
   return (
@@ -58,15 +87,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileNavOpen = false, onNavig
         <nav className="space-y-1" aria-label="Workspace">
           {navItems.map((item) => {
             const Icon = item.icon;
+            const active = item.isActiveMatch(pathname);
             return (
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.end}
                 onClick={onNavigate}
-                className={({ isActive }) =>
+                className={
                   `group flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition-colors ${
-                    isActive
+                    active
                       ? 'bg-primary/8 text-primary ring-1 ring-inset ring-primary/10'
                       : 'text-text-secondary hover:bg-bg-secondary hover:text-text'
                   }`

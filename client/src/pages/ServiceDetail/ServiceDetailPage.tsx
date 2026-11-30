@@ -14,6 +14,7 @@ import {
   useRetryProvisioningJob,
 } from '../../hooks/useServiceDetail.js';
 import { useDeleteService } from '../../hooks/useServices.js';
+import { getApiErrorMessage } from '../../utils/index.js';
 import {
   Server,
   Globe,
@@ -46,6 +47,8 @@ export const ServiceDetailPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'overview' | 'deployments' | 'jobs' | 'config'>('overview');
   const [showDeployModal, setShowDeployModal] = useState(false);
   const [showDecommissionModal, setShowDecommissionModal] = useState(false);
+  const [decommissionError, setDecommissionError] = useState<string | null>(null);
+  const [retryError, setRetryError] = useState<string | null>(null);
 
   // Latest job
   const latestJob = jobs[0];
@@ -60,25 +63,30 @@ export const ServiceDetailPage: React.FC = () => {
       });
       setShowDeployModal(false);
       setActiveTab('deployments');
-    } catch (err) {
-      console.error('Failed to trigger deployment:', err);
+    } catch {
+      // Displayed in modal via createDeploymentMutation.error
     }
   };
 
   const handleRetryJob = async () => {
-    if (latestJob) {
+    if (!latestJob) return;
+    setRetryError(null);
+    try {
       await retryJobMutation.mutateAsync(latestJob.id);
+    } catch (err) {
+      setRetryError(getApiErrorMessage(err, 'Failed to retry provisioning job.'));
     }
   };
 
   const handleDecommission = async () => {
     if (!id) return;
+    setDecommissionError(null);
     try {
       await deleteServiceMutation.mutateAsync(id);
       setShowDecommissionModal(false);
       navigate('/services');
     } catch (err) {
-      console.error('Failed to decommission:', err);
+      setDecommissionError(getApiErrorMessage(err, 'Failed to decommission service.'));
     }
   };
 
@@ -200,7 +208,10 @@ export const ServiceDetailPage: React.FC = () => {
 
             {service.status !== 'decommissioned' && service.status !== 'decommissioning' && (
               <button
-                onClick={() => setShowDecommissionModal(true)}
+                onClick={() => {
+                  setDecommissionError(null);
+                  setShowDecommissionModal(true);
+                }}
                 className="p-2 bg-bg-secondary hover:bg-danger/10 border border-border text-text-muted hover:text-danger rounded-xl transition-colors cursor-pointer"
                 title="Decommission Service"
               >
@@ -312,11 +323,17 @@ export const ServiceDetailPage: React.FC = () => {
             {latestJob && (
               <div>
                 <h3 className="text-sm font-bold text-text mb-3">Provisioning Pipeline State</h3>
+                {retryError && (
+                  <p role="alert" className="mb-3 rounded-xl border border-danger/20 bg-danger/10 px-3.5 py-2.5 text-xs text-danger">
+                    {retryError}
+                  </p>
+                )}
                 <ProvisioningProgress
                   status={latestJob.status}
                   startedAt={latestJob.startedAt}
                   completedAt={latestJob.completedAt}
                   errorMessage={latestJob.errorMessage}
+                  logs={latestJob.terraformLogs}
                   onRetry={handleRetryJob}
                   serviceName={service.name}
                   isRetrying={retryJobMutation.isPending}
@@ -430,6 +447,7 @@ export const ServiceDetailPage: React.FC = () => {
                     startedAt={latestJob.startedAt}
                     completedAt={latestJob.completedAt}
                     errorMessage={latestJob.errorMessage}
+                    logs={latestJob.terraformLogs}
                     onRetry={handleRetryJob}
                     serviceName={service.name}
                     isRetrying={retryJobMutation.isPending}
@@ -536,7 +554,7 @@ export const ServiceDetailPage: React.FC = () => {
                 </div>
                 {createDeploymentMutation.isError && (
                   <p role="alert" className="rounded-lg border border-danger/20 bg-danger/10 px-3 py-2 text-xs text-danger">
-                    Could not start the deployment. Check the GitHub Actions integration and try again.
+                    {getApiErrorMessage(createDeploymentMutation.error, 'Could not start the deployment. Check the GitHub Actions integration and try again.')}
                   </p>
                 )}
               </div>
@@ -576,6 +594,12 @@ export const ServiceDetailPage: React.FC = () => {
                   infrastructure will be terminated.
                 </p>
               </div>
+
+              {decommissionError && (
+                <p role="alert" className="rounded-xl border border-danger/20 bg-danger/10 px-3 py-2 text-xs text-danger">
+                  {decommissionError}
+                </p>
+              )}
 
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button

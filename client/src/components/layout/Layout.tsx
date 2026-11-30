@@ -1,5 +1,5 @@
 import React, { useEffect, useState, type ReactNode } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { Navbar } from './Navbar.js';
 import { Sidebar } from './Sidebar.js';
 import { ErrorBoundary } from '../ui/ErrorBoundary.js';
@@ -11,7 +11,8 @@ interface LayoutProps {
 }
 
 export const Layout: React.FC<LayoutProps> = ({ children, requireAuth = true }) => {
-  const { isAuthenticated } = useAuthStore();
+  const { isAuthenticated, isHydrating } = useAuthStore();
+  const location = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   useEffect(() => {
@@ -24,8 +25,19 @@ export const Layout: React.FC<LayoutProps> = ({ children, requireAuth = true }) 
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [mobileNavOpen]);
 
+  if (requireAuth && isHydrating) {
+    return (
+      <div className="min-h-screen grid place-items-center bg-bg p-6" role="status" aria-live="polite">
+        <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-5 py-4 shadow-sm">
+          <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary/20 border-t-primary" />
+          <span className="text-sm font-medium text-text-secondary">Restoring session…</span>
+        </div>
+      </div>
+    );
+  }
+
   if (requireAuth && !isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   return (

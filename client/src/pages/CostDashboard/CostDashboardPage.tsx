@@ -6,6 +6,7 @@ import { CostChart } from '../../components/data-display/CostChart.js';
 import { DataTable } from '../../components/data-display/DataTable.js';
 import { useCostSummary, useTriggerCostSync } from '../../hooks/useCosts.js';
 import { useServiceCosts } from '../../hooks/useServiceDetail.js';
+import { getApiErrorMessage } from '../../utils/index.js';
 import type { CostRecord } from '../../types/index.js';
 import {
   AlertCircle,
@@ -102,7 +103,7 @@ export const CostDashboardPage: React.FC = () => {
     } catch (error) {
       setSyncStatus({
         tone: 'error',
-        message: error instanceof Error ? error.message : 'Cost sync failed. Check the AWS integration and try again.',
+        message: getApiErrorMessage(error, 'Cost sync failed. Check the AWS integration and try again.'),
       });
     }
   };

@@ -74,10 +74,11 @@ export function DataTable<T extends Record<string, any>>({
 
   // Pagination
   const totalPages = Math.ceil(sortedData.length / pageSize) || 1;
+  const safePage = Math.min(currentPage, totalPages);
   const paginatedData = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
+    const start = (safePage - 1) * pageSize;
     return sortedData.slice(start, start + pageSize);
-  }, [sortedData, currentPage, pageSize]);
+  }, [sortedData, safePage, pageSize]);
 
   const handleSort = (key: string, sortable?: boolean) => {
     if (!sortable) return;
@@ -187,28 +188,28 @@ export function DataTable<T extends Record<string, any>>({
       {!isLoading && sortedData.length > 0 && (
         <div className="p-3.5 border-t border-border flex items-center justify-between text-xs text-text-secondary bg-surface/50">
           <div>
-            Showing <span className="font-medium text-text">{(currentPage - 1) * pageSize + 1}</span> to{' '}
+            Showing <span className="font-medium text-text">{(safePage - 1) * pageSize + 1}</span> to{' '}
             <span className="font-medium text-text">
-              {Math.min(currentPage * pageSize, sortedData.length)}
+              {Math.min(safePage * pageSize, sortedData.length)}
             </span>{' '}
             of <span className="font-medium text-text">{sortedData.length}</span> results
           </div>
 
           <div className="flex items-center gap-1.5">
             <button
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              disabled={currentPage === 1}
+              onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
+              disabled={safePage === 1}
               className="p-1.5 rounded-lg border border-border hover:bg-bg-secondary disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
               aria-label="Previous Page"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <span className="px-2 font-medium text-text">
-              {currentPage} / {totalPages}
+              {safePage} / {totalPages}
             </span>
             <button
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              disabled={currentPage === totalPages}
+              onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
+              disabled={safePage === totalPages}
               className="p-1.5 rounded-lg border border-border hover:bg-bg-secondary disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
               aria-label="Next Page"
             >

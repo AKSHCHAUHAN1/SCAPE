@@ -1,6 +1,6 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { useAuthStore } from './store/authStore.js';
+import { hydrateSession, useAuthStore } from './store/authStore.js';
 
 const LoginPage = lazy(() => import('./pages/Login/index.js'));
 const DashboardPage = lazy(() => import('./pages/Dashboard/index.js').then((module) => ({ default: module.DashboardPage })));
@@ -21,16 +21,25 @@ function RouteLoading() {
   );
 }
 
+function AuthIndexRedirect() {
+  const { isAuthenticated, isHydrating } = useAuthStore();
+
+  if (isHydrating) {
+    return <RouteLoading />;
+  }
+
+  return <Navigate to={isAuthenticated ? '/dashboard' : '/login'} replace />;
+}
+
 function App() {
-  const { isAuthenticated } = useAuthStore();
+  useEffect(() => {
+    void hydrateSession();
+  }, []);
 
   return (
     <Suspense fallback={<RouteLoading />}>
       <Routes>
-        <Route
-          path="/"
-          element={<Navigate to={isAuthenticated ? '/dashboard' : '/login'} replace />}
-        />
+        <Route path="/" element={<AuthIndexRedirect />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/services" element={<ServicesPage />} />
@@ -39,7 +48,7 @@ function App() {
         <Route path="/services/:id/costs" element={<CostDashboardPage />} />
         <Route path="/costs" element={<CostDashboardPage />} />
         <Route path="/profile" element={<ProfilePage />} />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="*" element={<AuthIndexRedirect />} />
       </Routes>
     </Suspense>
   );

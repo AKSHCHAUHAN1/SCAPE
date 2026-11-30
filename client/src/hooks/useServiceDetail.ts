@@ -11,7 +11,7 @@ export function useService(serviceId: string | undefined) {
     enabled: Boolean(serviceId),
     refetchInterval: (query) => {
       const status = query.state.data?.status;
-      return status === 'provisioning' || status === 'pending' ? 5000 : false;
+      return status === 'provisioning' || status === 'pending' || status === 'decommissioning' ? 5000 : false;
     },
   });
 }
@@ -75,6 +75,8 @@ export function useRetryProvisioningJob() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['serviceJobs'] });
       queryClient.invalidateQueries({ queryKey: ['service'] });
+      queryClient.invalidateQueries({ queryKey: ['services'] });
+      queryClient.invalidateQueries({ queryKey: ['platformMetrics'] });
     },
   });
 }

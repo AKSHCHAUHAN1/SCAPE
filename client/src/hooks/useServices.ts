@@ -7,6 +7,12 @@ export function useServices() {
     queryKey: ['services'],
     queryFn: () => servicesApi.getServices(),
     staleTime: 10000,
+    refetchInterval: (query) => {
+      const hasInFlight = query.state.data?.some((service) =>
+        ['pending', 'provisioning', 'decommissioning'].includes(service.status),
+      );
+      return hasInFlight ? 5000 : false;
+    },
   });
 }
 
@@ -23,6 +29,7 @@ export function useCreateService() {
     mutationFn: (input: CreateServiceInput) => servicesApi.createService(input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['services'] });
+      queryClient.invalidateQueries({ queryKey: ['platformMetrics'] });
     },
   });
 }
@@ -32,8 +39,11 @@ export function useDeleteService() {
 
   return useMutation({
     mutationFn: (id: string) => servicesApi.deleteService(id),
-    onSuccess: () => {
+    onSuccess: (_, id) => {
       queryClient.invalidateQueries({ queryKey: ['services'] });
+      queryClient.invalidateQueries({ queryKey: ['service', id] });
+      queryClient.invalidateQueries({ queryKey: ['serviceJobs', id] });
+      queryClient.invalidateQueries({ queryKey: ['platformMetrics'] });
     },
   });
 }

@@ -3,8 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore.js';
 import { authApi } from '../../api/auth.js';
 import {
+  BarChart3,
   ChevronDown,
   Layers,
+  LayoutDashboard,
   LogOut,
   Menu,
   Sparkles,
@@ -30,6 +32,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isSidebarOpen =
       // Local auth state is cleared even if the API is temporarily unavailable.
     }
     logout();
+    setDropdownOpen(false);
     navigate('/login');
   };
 
@@ -107,12 +110,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isSidebarOpen =
                     <p className="truncate text-xs font-semibold text-text">{user.email}</p>
                   </div>
                   <Link
-                    to="/profile"
+                    to="/dashboard"
                     onClick={() => setDropdownOpen(false)}
                     className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-text-secondary hover:bg-bg-secondary hover:text-text"
                   >
-                    <UserRound className="h-4 w-4 text-text-muted" />
-                    My Account
+                    <LayoutDashboard className="h-4 w-4 text-text-muted" />
+                    Dashboard
                   </Link>
                   <Link
                     to="/services"
@@ -121,6 +124,22 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isSidebarOpen =
                   >
                     <Layers className="h-4 w-4 text-text-muted" />
                     Service Catalog
+                  </Link>
+                  <Link
+                    to="/costs"
+                    onClick={() => setDropdownOpen(false)}
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-text-secondary hover:bg-bg-secondary hover:text-text"
+                  >
+                    <BarChart3 className="h-4 w-4 text-text-muted" />
+                    Cost Dashboard
+                  </Link>
+                  <Link
+                    to="/profile"
+                    onClick={() => setDropdownOpen(false)}
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-text-secondary hover:bg-bg-secondary hover:text-text"
+                  >
+                    <UserRound className="h-4 w-4 text-text-muted" />
+                    My Account
                   </Link>
                   <div className="my-1 h-px bg-border" />
                   <button

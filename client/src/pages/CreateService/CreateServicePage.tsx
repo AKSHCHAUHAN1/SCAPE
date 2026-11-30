@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import axios from 'axios';
 import { Link } from 'react-router-dom';
 import { Layout } from '../../components/layout/Layout.js';
 import { ProvisioningProgress } from '../../components/feedback/ProvisioningProgress.js';
 import { useTemplates } from '../../hooks/useTemplates.js';
 import { useCreateService, useValidateGitHubRepository } from '../../hooks/useServices.js';
-import { useServiceJobs } from '../../hooks/useServiceDetail.js';
+import { useRetryProvisioningJob, useServiceJobs } from '../../hooks/useServiceDetail.js';
+import { getApiErrorMessage } from '../../utils/index.js';
 import type { JobStatus } from '../../types/index.js';
 import {
   EC2_INSTANCE_OPTIONS,
@@ -35,6 +35,7 @@ export const CreateServicePage: React.FC = () => {
   const { data: templates = [], isLoading: templatesLoading } = useTemplates();
   const createServiceMutation = useCreateService();
   const validateRepositoryMutation = useValidateGitHubRepository();
+  const retryJobMutation = useRetryProvisioningJob();
 
   // Wizard state
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4 | 5>(1);
@@ -75,7 +76,7 @@ export const CreateServicePage: React.FC = () => {
     workloadProfile,
   );
   // Validation
-  const isValidName = /^[a-z0-9-]+$/.test(serviceName) && serviceName.length >= 3;
+  const isValidName = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(serviceName) && serviceName.length >= 2;
   const isValidRegion = region.trim().length >= 5
     && region.trim().length <= 32
     && /^[a-z0-9]+(?:-[a-z0-9]+)+-\d+$/.test(region.trim());
@@ -93,7 +94,7 @@ export const CreateServicePage: React.FC = () => {
       setCurrentStep(2);
     } else if (currentStep === 2) {
       if (!isValidName) {
-        setErrorMsg('Service name must be lowercase alphanumeric with hyphens (min 3 chars).');
+        setErrorMsg('Service name must be at least 2 characters, lowercase alphanumeric with hyphens, and cannot start or end with a hyphen.');
         return;
       }
       if (!isValidRegion) {
@@ -126,11 +127,9 @@ export const CreateServicePage: React.FC = () => {
       setRepositoryUrl(repository.htmlUrl);
       setVerifiedRepository(repository);
     } catch (error) {
-      const message = axios.isAxiosError<{ message?: unknown }>(error)
-        && typeof error.response?.data?.message === 'string'
-        ? error.response.data.message
-        : 'Could not verify this repository. Check its URL and SCAPE GitHub App access.';
-      setRepositoryValidationError(message);
+      setRepositoryValidationError(
+        getApiErrorMessage(error, 'Could not verify this repository. Check its URL and SCAPE GitHub App access.'),
+      );
     }
   };
 
@@ -167,8 +166,7 @@ export const CreateServicePage: React.FC = () => {
       setSubmittedStatus(res.job.status);
       setCurrentStep(5);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to submit service creation';
-      setErrorMsg(message);
+      setErrorMsg(getApiErrorMessage(err, 'Failed to submit service creation'));
     }
   };
 
@@ -941,6 +939,8 @@ export const CreateServicePage: React.FC = () => {
               completedAt={activeJob?.completedAt}
               errorMessage={activeJob?.errorMessage}
               logs={activeJob?.terraformLogs}
+              onRetry={activeJob ? () => void retryJobMutation.mutateAsync(activeJob.id).catch((err) => setErrorMsg(getApiErrorMessage(err, 'Failed to retry provisioning'))) : undefined}
+              isRetrying={retryJobMutation.isPending}
             />
           </div>
           )

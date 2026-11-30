@@ -6,6 +6,7 @@ import { EmptyState } from '../../components/ui/EmptyState.js';
 import { DataTable } from '../../components/data-display/DataTable.js';
 import { useServices, useDeleteService } from '../../hooks/useServices.js';
 import { useCostSummary } from '../../hooks/useCosts.js';
+import { getApiErrorMessage } from '../../utils/index.js';
 import type { Service } from '../../types/index.js';
 import {
   Boxes,
@@ -34,6 +35,7 @@ export const ServicesPage: React.FC = () => {
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [serviceToDelete, setServiceToDelete] = useState<Service | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Filtered services
   const filteredServices = useMemo(() => {
@@ -61,11 +63,12 @@ export const ServicesPage: React.FC = () => {
 
   const handleDelete = async () => {
     if (!serviceToDelete) return;
+    setDeleteError(null);
     try {
       await deleteServiceMutation.mutateAsync(serviceToDelete.id);
       setServiceToDelete(null);
     } catch (err) {
-      console.error('Failed to decommission service:', err);
+      setDeleteError(getApiErrorMessage(err, 'Failed to decommission service.'));
     }
   };
 
@@ -322,7 +325,10 @@ export const ServicesPage: React.FC = () => {
                         </Link>
                         {service.status !== 'decommissioned' && service.status !== 'decommissioning' && (
                           <button
-                            onClick={() => setServiceToDelete(service)}
+                            onClick={() => {
+                              setDeleteError(null);
+                              setServiceToDelete(service);
+                            }}
                             title="Decommission Service"
                             className="p-1.5 rounded-lg border border-border hover:bg-danger/10 text-text-secondary hover:text-danger transition-colors cursor-pointer"
                           >
@@ -391,6 +397,18 @@ export const ServicesPage: React.FC = () => {
                         >
                           <DollarSign className="w-4 h-4" />
                         </Link>
+                        {s.status !== 'decommissioned' && s.status !== 'decommissioning' && (
+                          <button
+                            onClick={() => {
+                              setDeleteError(null);
+                              setServiceToDelete(s);
+                            }}
+                            className="p-1 rounded-lg hover:bg-danger/10 text-text-muted hover:text-danger cursor-pointer"
+                            title="Decommission Service"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     ),
                   },
@@ -414,6 +432,12 @@ export const ServicesPage: React.FC = () => {
                   <span className="font-semibold text-text">"{serviceToDelete.name}"</span>? SCAPE will remove its cloud infrastructure, including its database and data. Your GitHub repository and SCAPE service, job, and cost history will be retained.
                 </p>
               </div>
+
+              {deleteError && (
+                <p role="alert" className="rounded-xl border border-danger/20 bg-danger/10 px-3 py-2 text-xs text-danger">
+                  {deleteError}
+                </p>
+              )}
 
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button

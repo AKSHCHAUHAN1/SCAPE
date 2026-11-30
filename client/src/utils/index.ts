@@ -7,7 +7,26 @@
  * - classNames / cn helper
  */
 
+import axios from 'axios';
 import { clsx, type ClassValue } from 'clsx';
+
+/** Extract a human-readable error message from an API or unexpected error. */
+export function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (axios.isAxiosError<{ message?: unknown; details?: { errors?: Array<{ message?: unknown }> } }>(error)) {
+    const validationMsg = error.response?.data?.details?.errors?.[0]?.message;
+    if (typeof validationMsg === 'string' && validationMsg.trim()) {
+      return validationMsg;
+    }
+    const serverMsg = error.response?.data?.message;
+    if (typeof serverMsg === 'string' && serverMsg.trim()) {
+      return serverMsg;
+    }
+  }
+  if (error instanceof Error && error.message && !/^Request failed with status code \d+$/.test(error.message)) {
+    return error.message;
+  }
+  return fallback;
+}
 
 /** Utility for conditionally joining class names */
 export function cn(...inputs: ClassValue[]) {

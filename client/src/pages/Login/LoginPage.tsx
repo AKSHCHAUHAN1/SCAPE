@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Lock,
   Mail,
@@ -12,9 +12,23 @@ import {
 import { authApi } from '../../api/auth.js';
 import { useAuthStore } from '../../store/authStore.js';
 
+interface RedirectState {
+  from?: {
+    pathname?: string;
+    search?: string;
+  };
+}
+
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const loginToStore = useAuthStore((state) => state.login);
+
+  const from = (location.state as RedirectState | null)?.from;
+  const redirectTarget = from?.pathname && from.pathname !== '/login'
+    ? `${from.pathname}${from.search ?? ''}`
+    : '/dashboard';
 
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
@@ -61,7 +75,7 @@ export default function LoginPage() {
         const data = await authApi.login({ email, password });
         loginToStore(data.accessToken, data.user);
         setSuccessMsg('Authentication successful. Redirecting...');
-        setTimeout(() => navigate('/dashboard'), 400);
+        setTimeout(() => navigate(redirectTarget), 400);
       } else {
         const data = await authApi.register({
           email,
@@ -69,7 +83,7 @@ export default function LoginPage() {
         });
         loginToStore(data.accessToken, data.user);
         setSuccessMsg('Account created successfully. Redirecting...');
-        setTimeout(() => navigate('/dashboard'), 400);
+        setTimeout(() => navigate(redirectTarget), 400);
       }
     } catch (err: any) {
       const validationMessage = err.response?.data?.details?.errors?.[0]?.message;
@@ -82,6 +96,10 @@ export default function LoginPage() {
       setLoading(false);
     }
   };
+
+  if (isAuthenticated && !successMsg && !loading) {
+    return <Navigate to={redirectTarget} replace />;
+  }
 
   return (
     <div className="min-h-screen bg-bg text-text flex items-center justify-center p-4 relative overflow-hidden">
@@ -112,11 +130,10 @@ export default function LoginPage() {
               setMode('login');
               setError(null);
             }}
-            className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
-              mode === 'login'
+            className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${mode === 'login'
                 ? 'bg-primary text-white shadow-md'
                 : 'text-text-secondary hover:text-text'
-            }`}
+              }`}
           >
             Sign In
           </button>
@@ -126,11 +143,10 @@ export default function LoginPage() {
               setMode('register');
               setError(null);
             }}
-            className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
-              mode === 'register'
+            className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${mode === 'register'
                 ? 'bg-primary text-white shadow-md'
                 : 'text-text-secondary hover:text-text'
-            }`}
+              }`}
           >
             Create Account
           </button>
