@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Navbar } from './Navbar.js';
 import { useAuthStore } from '../../store/authStore.js';
+import { useThemeStore } from '../../store/themeStore.js';
 import { authApi } from '../../api/auth.js';
 
 vi.mock('../../api/auth.js', () => ({
@@ -23,6 +24,26 @@ vi.mock('react-router-dom', async () => {
 describe('Navbar Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useThemeStore.getState().setTheme('light');
+  });
+
+  it('toggles between light and dark mode from the header', () => {
+    useAuthStore.getState().logout();
+    render(
+      <MemoryRouter>
+        <Navbar />
+      </MemoryRouter>,
+    );
+
+    const toggleBtn = screen.getByRole('button', { name: /Switch to dark mode/i });
+    fireEvent.click(toggleBtn);
+    expect(useThemeStore.getState().resolvedTheme).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    const lightBtn = screen.getByRole('button', { name: /Switch to light mode/i });
+    fireEvent.click(lightBtn);
+    expect(useThemeStore.getState().resolvedTheme).toBe('light');
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 
   it('renders platform branding without claiming an environment status', () => {

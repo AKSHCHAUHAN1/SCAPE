@@ -121,7 +121,7 @@ test.describe('End-to-End: Services and Platform Navigation', () => {
     });
   });
 
-  test('authenticated user can navigate between Dashboard, Catalog, Cost, and Account views', async ({ page }) => {
+  test('authenticated user can navigate between Dashboard, Catalog, Cost, and Settings views', async ({ page }) => {
     await page.goto('/dashboard');
     await expect(page.getByText('Platform Dashboard')).toBeVisible();
     await expect(page.getByText('All systems operational')).toBeVisible();
@@ -133,8 +133,8 @@ test.describe('End-to-End: Services and Platform Navigation', () => {
     await page.getByRole('link', { name: 'Cost Dashboard' }).click();
     await expect(page).toHaveURL(/.*\/costs/);
 
-    await page.getByRole('link', { name: 'Account' }).click();
-    await expect(page).toHaveURL(/.*\/profile/);
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/.*\/settings/);
     await expect(page.getByText('Recent account activity')).toBeVisible();
   });
 });

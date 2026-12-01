@@ -1,14 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
 import * as authService from './auth.service.js';
 import { RegisterInput, LoginInput } from './auth.schema.js';
-
-const REFRESH_COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: 'strict' as const,
-  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-  path: '/',
-};
+import {
+  clearRefreshCookie,
+  extractRequestSessionMeta,
+  REFRESH_COOKIE_OPTIONS,
+} from './session-device.js';
 
 /**
  * POST /auth/register
@@ -16,7 +13,7 @@ const REFRESH_COOKIE_OPTIONS = {
 export async function register(req: Request, res: Response, next: NextFunction) {
   try {
     const input: RegisterInput = req.body;
-    const result = await authService.register(input);
+    const result = await authService.register(input, extractRequestSessionMeta(req));
 
     // Set refresh token as HttpOnly cookie
     res.cookie('refreshToken', result.refreshToken, REFRESH_COOKIE_OPTIONS);
@@ -36,7 +33,7 @@ export async function register(req: Request, res: Response, next: NextFunction) 
 export async function login(req: Request, res: Response, next: NextFunction) {
   try {
     const input: LoginInput = req.body;
-    const result = await authService.login(input);
+    const result = await authService.login(input, extractRequestSessionMeta(req));
 
     // Set refresh token as HttpOnly cookie
     res.cookie('refreshToken', result.refreshToken, REFRESH_COOKIE_OPTIONS);
@@ -65,7 +62,10 @@ export async function refresh(req: Request, res: Response, next: NextFunction) {
       return;
     }
 
-    const result = await authService.refreshAccessToken(refreshToken);
+    const result = await authService.refreshAccessToken(
+      refreshToken,
+      extractRequestSessionMeta(req),
+    );
 
     res.cookie('refreshToken', result.refreshToken, REFRESH_COOKIE_OPTIONS);
 
@@ -85,12 +85,7 @@ export async function logout(req: Request, res: Response, next: NextFunction) {
   try {
     if (refreshToken) await authService.revokeRefreshToken(refreshToken);
 
-    res.clearCookie('refreshToken', {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      path: '/',
-    });
+    clearRefreshCookie(res);
 
     res.status(200).json({ message: 'Logged out successfully' });
   } catch (err) {

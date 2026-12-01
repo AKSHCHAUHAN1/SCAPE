@@ -75,7 +75,7 @@ export const ProvisioningProgress: React.FC<ProvisioningProgressProps> = ({
   };
 
   return (
-    <section className="w-full overflow-hidden rounded-2xl border border-border bg-white shadow-sm" aria-label={`Provisioning status for ${serviceName}`}>
+    <section className="w-full overflow-hidden rounded-2xl border border-border bg-surface shadow-sm" aria-label={`Provisioning status for ${serviceName}`}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -124,7 +124,7 @@ export const ProvisioningProgress: React.FC<ProvisioningProgressProps> = ({
             >
               <div className="flex items-center gap-2.5">
                 <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
-                  isCompleted ? 'bg-success text-white' : isCurrent ? 'bg-primary text-white' : isFailed ? 'bg-danger text-white' : 'border border-border bg-white text-text-muted'
+                  isCompleted ? 'bg-success text-white' : isCurrent ? 'bg-primary text-white' : isFailed ? 'bg-danger text-white' : 'border border-border bg-surface text-text-muted'
                 }`}>
                   {isCompleted ? <Check className="h-3.5 w-3.5" /> : isFailed ? <AlertCircle className="h-3.5 w-3.5" /> : isCurrent && status === 'running' ? <Clock3 className="h-3.5 w-3.5 animate-pulse" /> : <span className="text-[10px] font-semibold">{step.id}</span>}
                 </span>
