@@ -16,8 +16,11 @@ import { serviceRoutes } from './modules/services/services.routes.js';
 import { provisioningRoutes, serviceJobRoutes } from './modules/provisioning/provisioning.routes.js';
 import { deploymentRoutes, serviceDeploymentRoutes } from './modules/deployments/deployments.routes.js';
 import { costRoutes, serviceCostRoutes } from './modules/cost/cost.routes.js';
+import { auditRoutes, serviceAuditRoutes } from './modules/audit/audit.routes.js';
 import { webhookRoutes } from './modules/cicd/webhook.routes.js';
 import { rateLimiter } from './middleware/rateLimiter.js';
+import { getPrometheusMetrics } from './modules/health/health.controller.js';
+import { recordHttpRequest } from './utils/metrics.js';
 
 const app = express();
 
@@ -38,8 +41,13 @@ app.use(express.json({
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 app.use(requestLogger);
-
-import { getPrometheusMetrics } from './modules/health/health.controller.js';
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on('finish', () => {
+    recordHttpRequest(req.method, res.statusCode, Date.now() - start);
+  });
+  next();
+});
 
 // ---- Observability & Health Probes (Unthrottled) ----
 app.use('/health', healthRoutes);
@@ -54,9 +62,11 @@ app.use('/services', rateLimiter, serviceRoutes);
 app.use('/services', rateLimiter, serviceJobRoutes); // GET /services/:serviceId/jobs
 app.use('/services', rateLimiter, serviceDeploymentRoutes); // GET /services/:serviceId/deployments
 app.use('/services', rateLimiter, serviceCostRoutes); // GET /services/:serviceId/costs
+app.use('/services', rateLimiter, serviceAuditRoutes); // GET /services/:serviceId/audit-logs
 app.use('/jobs', rateLimiter, provisioningRoutes);
 app.use('/deployments', rateLimiter, deploymentRoutes);
 app.use('/costs', rateLimiter, costRoutes);
+app.use('/audit-logs', rateLimiter, auditRoutes);
 
 // ---- Error Handling ----
 app.use(errorHandler);

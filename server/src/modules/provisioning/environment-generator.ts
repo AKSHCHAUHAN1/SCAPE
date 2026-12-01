@@ -21,18 +21,26 @@ import type { EnvironmentConfig } from './types.js';
 // Template generators
 // ---------------------------------------------------------------------------
 
+function isApiModule(moduleName: string): boolean {
+  return moduleName !== 'static-frontend';
+}
+
 function generateMainTf(cfg: EnvironmentConfig): string {
   // Determine relative path from environments/<service-id>/ to modules/<module>/
   // modulePath is like "terraform/modules/nodejs-api"
   const moduleName = path.basename(cfg.modulePath);
-  const computeVariables = moduleName === 'nodejs-api'
+  const apiModule = isApiModule(moduleName);
+  const computeVariables = apiModule
     ? `
   compute_mode          = var.compute_mode
   ec2_instance_type     = var.ec2_instance_type
   requested_vcpu        = var.requested_vcpu
-  requested_memory_gib  = var.requested_memory_gib`
+  requested_memory_gib  = var.requested_memory_gib
+  container_port        = var.container_port
+  health_check_path     = var.health_check_path
+  include_database      = var.include_database`
     : '';
-  const computeInputs = moduleName === 'nodejs-api'
+  const computeInputs = apiModule
     ? `
 variable "compute_mode" {
   type    = string
@@ -52,6 +60,21 @@ variable "requested_vcpu" {
 variable "requested_memory_gib" {
   type    = number
   default = ${cfg.requestedMemoryGiB || 2}
+}
+
+variable "container_port" {
+  type    = number
+  default = ${cfg.containerPort || 3000}
+}
+
+variable "health_check_path" {
+  type    = string
+  default = "${cfg.healthCheckPath || '/health'}"
+}
+
+variable "include_database" {
+  type    = bool
+  default = ${cfg.includeDatabase ?? (moduleName !== 'container-api')}
 }
 `
     : '';
@@ -209,12 +232,16 @@ function generateTfVarsJson(cfg: EnvironmentConfig): string {
     },
   };
 
-  if (path.basename(cfg.modulePath) === 'nodejs-api') {
+  const moduleName = path.basename(cfg.modulePath);
+  if (isApiModule(moduleName)) {
     Object.assign(vars, {
       compute_mode: cfg.computeMode || 'fargate',
       ec2_instance_type: cfg.ec2InstanceType || 't3.small',
       requested_vcpu: cfg.requestedVcpu || 1,
       requested_memory_gib: cfg.requestedMemoryGiB || 2,
+      container_port: cfg.containerPort || 3000,
+      health_check_path: cfg.healthCheckPath || '/health',
+      include_database: cfg.includeDatabase ?? (moduleName !== 'container-api'),
     });
   }
 

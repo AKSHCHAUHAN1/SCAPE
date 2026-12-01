@@ -1,4 +1,4 @@
-name: CI — Lint & Test
+name: CI — Lint, Build & Test
 
 on:
   pull_request:
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   server-ci:
-    name: Server — Lint & Test
+    name: Server — Lint, Build & Test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -48,12 +48,13 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: server/package-lock.json
 
       - run: npm ci
       - run: npm run lint
+      - run: npm run build
       - run: npm test
         env:
           POSTGRES_HOST: localhost
@@ -63,11 +64,9 @@ jobs:
           POSTGRES_PASSWORD: testpass
           REDIS_HOST: localhost
           REDIS_PORT: 6379
-          JWT_ACCESS_SECRET: test-secret
-          JWT_REFRESH_SECRET: test-secret
 
   client-ci:
-    name: Client — Lint & Test
+    name: Client — Lint, Build & Test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -78,11 +77,11 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: client/package-lock.json
 
       - run: npm ci
       - run: npm run lint
-      - run: npm test -- --passWithNoTests
+      - run: npm test
       - run: npm run build

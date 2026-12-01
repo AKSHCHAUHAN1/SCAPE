@@ -117,26 +117,33 @@ export const DashboardPage: React.FC = () => {
   const platform = metrics?.platform;
   const infra = platform?.infrastructure;
 
+  // Keep the Dashboard focused on live services (pending, provisioning, active, decommissioning, failed).
+  const liveServices = services.filter((s) => s.status !== 'decommissioned');
+  const decommissionedServices = services.filter((s) => s.status === 'decommissioned');
+  const decommissionedServiceIds = new Set(decommissionedServices.map((s) => s.id));
+
   // Derive cost month-over-month delta (compare last 2 months from monthlyTrend)
   const trend = costSummary?.monthlyTrend ?? [];
   const prevMonthCost = trend.length >= 2 ? trend[trend.length - 2].amountUsd : null;
   const curMonthCost = costSummary?.monthlyCostUsd;
   const costServices = (costSummary?.servicesCosts ?? []).filter(
     (service): service is { serviceId: string; serviceName: string; totalUsd: number } =>
-      service.totalUsd !== null,
+      service.totalUsd !== null && !decommissionedServiceIds.has(service.serviceId),
   );
-  const accumulatedCost = platform?.cost.totalSpendUsd ?? costSummary?.totalCostUsd;
+  const accumulatedCost = platform?.cost.totalSpendUsd ?? (decommissionedServices.length === 0 ? costSummary?.totalCostUsd : null);
   const costDelta = prevMonthCost !== null && curMonthCost != null ? curMonthCost - prevMonthCost : null;
   const costDeltaPct =
     prevMonthCost !== null && prevMonthCost !== 0 && costDelta !== null
       ? ((costDelta / prevMonthCost) * 100).toFixed(1)
       : null;
 
-  // Recent deployments from metrics
-  const recentDeployments = platform?.deployments.recentDeployments ?? [];
+  // Recent deployments from metrics (also guard against cached entries from decommissioned services)
+  const recentDeployments = (platform?.deployments.recentDeployments ?? []).filter(
+    (dep) => !dep.serviceId || !decommissionedServiceIds.has(dep.serviceId),
+  );
 
-  // Failed services for alert
-  const failedServices = services.filter((s: any) => s.status === 'failed');
+  // Failed live services for alert
+  const failedServices = liveServices.filter((s) => s.status === 'failed');
 
   return (
     <Layout>
@@ -335,13 +342,24 @@ export const DashboardPage: React.FC = () => {
                 </div>
                 <h3 className="text-sm font-bold text-text">Deployment History Feed</h3>
               </div>
-              <Link
-                to="/services"
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:text-primary-hover transition-colors"
-              >
-                <span>View all services</span>
-                <ExternalLink className="w-3 h-3" />
-              </Link>
+              <div className="flex items-center gap-3">
+                {decommissionedServices.length > 0 && (
+                  <Link
+                    to="/history"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-text-secondary hover:text-primary transition-colors"
+                  >
+                    <span>Archived history ({decommissionedServices.length})</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                )}
+                <Link
+                  to="/services"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:text-primary-hover transition-colors"
+                >
+                  <span>View all services</span>
+                  <ExternalLink className="w-3 h-3" />
+                </Link>
+              </div>
             </div>
 
             {isLoading ? (
@@ -396,9 +414,18 @@ export const DashboardPage: React.FC = () => {
                       {/* Content */}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-bold text-text truncate">
-                            {dep.serviceName}
-                          </span>
+                          {dep.serviceId ? (
+                            <Link
+                              to={`/services/${dep.serviceId}`}
+                              className="text-xs font-bold text-text hover:text-primary truncate transition-colors"
+                            >
+                              {dep.serviceName}
+                            </Link>
+                          ) : (
+                            <span className="text-xs font-bold text-text truncate">
+                              {dep.serviceName}
+                            </span>
+                          )}
                           <span className="inline-flex items-center gap-1 text-[10px] font-mono text-text-muted bg-bg-secondary border border-border px-1.5 py-0.5 rounded">
                             <GitBranch className="w-2.5 h-2.5" />
                             {dep.branch}
@@ -567,20 +594,31 @@ export const DashboardPage: React.FC = () => {
                   <div key={i} className="h-10 bg-bg-secondary rounded-xl" />
                 ))}
               </div>
-            ) : services.length === 0 ? (
+            ) : liveServices.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-8 gap-2 text-center">
                 <Server className="w-8 h-8 text-text-muted" />
-                <p className="text-sm font-bold text-text">No services provisioned</p>
-                <Link
-                  to="/services/new"
-                  className="text-xs text-primary hover:underline"
-                >
-                  Create your first service →
-                </Link>
+                <p className="text-sm font-bold text-text">
+                  {decommissionedServices.length > 0 ? 'No active services running' : 'No services provisioned'}
+                </p>
+                {decommissionedServices.length > 0 ? (
+                  <Link
+                    to="/history"
+                    className="text-xs text-primary hover:underline"
+                  >
+                    View {decommissionedServices.length} decommissioned service{decommissionedServices.length > 1 ? 's' : ''} in History →
+                  </Link>
+                ) : (
+                  <Link
+                    to="/services/new"
+                    className="text-xs text-primary hover:underline"
+                  >
+                    Create your first service →
+                  </Link>
+                )}
               </div>
             ) : (
               <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
-                {services.slice(0, 8).map((svc: any) => (
+                {liveServices.slice(0, 8).map((svc) => (
                   <Link
                     key={svc.id}
                     to={`/services/${svc.id}`}
@@ -590,7 +628,7 @@ export const DashboardPage: React.FC = () => {
                       className={`w-2 h-2 rounded-full flex-shrink-0 ${
                         svc.status === 'active'
                           ? 'bg-emerald-400 shadow-sm shadow-emerald-400/50'
-                          : svc.status === 'provisioning' || svc.status === 'pending'
+                          : svc.status === 'provisioning' || svc.status === 'pending' || svc.status === 'decommissioning'
                           ? 'bg-warning animate-pulse'
                           : svc.status === 'failed'
                           ? 'bg-danger'
@@ -607,12 +645,12 @@ export const DashboardPage: React.FC = () => {
                   </Link>
                 ))}
 
-                {services.length > 8 && (
+                {liveServices.length > 8 && (
                   <Link
                     to="/services"
                     className="block text-center text-[11px] text-primary hover:text-primary-hover py-2 font-semibold"
                   >
-                    +{services.length - 8} more services →
+                    +{liveServices.length - 8} more services →
                   </Link>
                 )}
               </div>

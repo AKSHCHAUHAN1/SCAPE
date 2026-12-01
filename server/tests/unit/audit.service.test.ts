@@ -5,7 +5,11 @@ vi.mock('../../src/database/index.js', () => ({
 }));
 
 import { query } from '../../src/database/index.js';
-import { logAction, getAuditLogs } from '../../src/modules/audit/audit.service.js';
+import { logAction, getAuditLogs, getOwnerAuditLogs } from '../../src/modules/audit/audit.service.js';
+
+vi.mock('../../src/modules/services/services.service.js', () => ({
+  getServiceById: vi.fn().mockResolvedValue({ id: 'svc-owned', ownerId: 'usr-1' }),
+}));
 
 describe('Audit Service - Unit Tests', () => {
   beforeEach(() => {
@@ -88,5 +92,31 @@ describe('Audit Service - Unit Tests', () => {
     );
     expect(logs).toHaveLength(1);
     expect(logs[0].resourceId).toBe('svc-specific');
+  });
+
+  it('getOwnerAuditLogs() scopes queries to the authenticated owner', async () => {
+    (query as any).mockResolvedValueOnce({
+      rows: [
+        {
+          id: 'log-3',
+          actor_id: 'usr-1',
+          action: 'service.create',
+          resource_type: 'service',
+          resource_id: 'svc-owned',
+          payload: { name: 'orders' },
+          ip_address: null,
+          created_at: new Date('2026-12-01T10:00:00Z'),
+        },
+      ],
+    });
+
+    const logs = await getOwnerAuditLogs('usr-1', { limit: 10, offset: 0 });
+
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('WHERE owner_id = $1'),
+      ['usr-1', 10, 0],
+    );
+    expect(logs).toHaveLength(1);
+    expect(logs[0].id).toBe('log-3');
   });
 });

@@ -8,6 +8,7 @@ const ServicesPage = lazy(() => import('./pages/Services/index.js'));
 const CreateServicePage = lazy(() => import('./pages/CreateService/index.js'));
 const ServiceDetailPage = lazy(() => import('./pages/ServiceDetail/index.js'));
 const CostDashboardPage = lazy(() => import('./pages/CostDashboard/index.js'));
+const HistoryPage = lazy(() => import('./pages/History/index.js'));
 const ProfilePage = lazy(() => import('./pages/Profile/index.js'));
 
 function RouteLoading() {
@@ -47,6 +48,7 @@ function App() {
         <Route path="/services/:id" element={<ServiceDetailPage />} />
         <Route path="/services/:id/costs" element={<CostDashboardPage />} />
         <Route path="/costs" element={<CostDashboardPage />} />
+        <Route path="/history" element={<HistoryPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="*" element={<AuthIndexRedirect />} />
       </Routes>

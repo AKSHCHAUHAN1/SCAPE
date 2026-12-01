@@ -43,6 +43,9 @@ export function useDeleteService() {
       queryClient.invalidateQueries({ queryKey: ['services'] });
       queryClient.invalidateQueries({ queryKey: ['service', id] });
       queryClient.invalidateQueries({ queryKey: ['serviceJobs', id] });
+      queryClient.invalidateQueries({ queryKey: ['serviceAuditLogs', id] });
+      queryClient.invalidateQueries({ queryKey: ['accountAuditLogs'] });
+      queryClient.invalidateQueries({ queryKey: ['costSummary'] });
       queryClient.invalidateQueries({ queryKey: ['platformMetrics'] });
     },
   });

@@ -11,6 +11,7 @@ export const serviceCostEstimateSchema = z.object({
   ec2InstanceType: z.string().optional(),
   requestedVcpu: z.number().min(0.25).max(192).default(0.5),
   requestedMemoryGiB: z.number().min(0.5).max(1536).default(1),
+  includeDatabase: z.boolean().optional(),
   expectedDurationHours: z.number().int().min(1).max(8760),
 });
 

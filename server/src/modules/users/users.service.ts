@@ -42,6 +42,13 @@ export async function updateUser(userId: string, data: { email?: string }) {
   let paramIdx = 1;
 
   if (data.email) {
+    const existing = await query<{ id: string }>(
+      'SELECT id FROM users WHERE LOWER(email) = LOWER($1) AND id <> $2',
+      [data.email, userId],
+    );
+    if (existing.rowCount && existing.rowCount > 0) {
+      throw new AppError(409, 'EMAIL_EXISTS', 'An account with this email already exists');
+    }
     fields.push(`email = $${paramIdx++}`);
     values.push(data.email);
   }

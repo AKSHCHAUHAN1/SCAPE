@@ -25,7 +25,7 @@ spec:
       initContainers:
         - name: db-migrate
           image: scape-server:latest
-          command: ["npm", "run", "db:migrate"]
+          command: ["node", "dist/database/migrate.js"]
           envFrom:
             - configMapRef:
                 name: scape-config

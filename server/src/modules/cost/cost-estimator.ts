@@ -30,6 +30,7 @@ export interface ServiceCostEstimateInput {
   ec2InstanceType?: string;
   requestedVcpu: number;
   requestedMemoryGiB: number;
+  includeDatabase?: boolean;
   expectedDurationHours: number;
 }
 
@@ -237,13 +238,15 @@ export async function estimateServiceCost(input: ServiceCostEstimateInput): Prom
       pricedAt: null,
     };
   }
-  if (!input.modulePath.endsWith('/nodejs-api')) {
+  const supportedApiModules = ['/nodejs-api', '/python-api', '/container-api'];
+  if (!supportedApiModules.some((suffix) => input.modulePath.endsWith(suffix))) {
     throw new Error('A cost estimate is not available for this infrastructure template.');
   }
+  const includesDatabase = input.includeDatabase ?? !input.modulePath.endsWith('/container-api');
 
   let prices: number[];
   try {
-    prices = await Promise.all([
+    const rateRequests: Promise<number>[] = [
       input.computeMode === 'ec2'
         ? getEc2Rate(input.region, input.ec2InstanceType ?? 't3.small')
         : Promise.all([
@@ -251,9 +254,12 @@ export async function estimateServiceCost(input: ServiceCostEstimateInput): Prom
             getFargateRate(input.region, 'GB'),
           ]).then(([vcpuRate, memoryRate]) =>
             vcpuRate * input.requestedVcpu + memoryRate * input.requestedMemoryGiB),
-      getRdsRate(input.region),
       getApplicationLoadBalancerRate(input.region),
-    ]);
+    ];
+    if (includesDatabase) {
+      rateRequests.push(getRdsRate(input.region));
+    }
+    prices = await Promise.all(rateRequests);
   } catch (error) {
     logger.error({ err: error, region: input.region, computeMode: input.computeMode }, 'AWS Pricing estimate failed');
     throw new Error(getPricingEstimateFailureMessage(error));
@@ -267,7 +273,7 @@ export async function estimateServiceCost(input: ServiceCostEstimateInput): Prom
     totalEstimateUsd: Number((hourlyEstimateUsd * input.expectedDurationHours).toFixed(2)),
     includedResources: [
       input.computeMode === 'ec2' ? `One ${input.ec2InstanceType ?? 't3.small'} EC2 instance` : 'One Linux Fargate task',
-      'One db.t3.micro PostgreSQL RDS instance',
+      ...(includesDatabase ? ['One db.t3.micro PostgreSQL RDS instance'] : []),
       'One Application Load Balancer',
     ],
     message: `Estimated fixed baseline for ${input.expectedDurationHours} hours. The estimate assumes one running application task and uses current AWS on-demand list rates; variable charges are not included.`,

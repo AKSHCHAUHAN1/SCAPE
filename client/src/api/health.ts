@@ -9,6 +9,7 @@ export interface InfrastructureHealth {
 
 export interface RecentDeployment {
   id: string;
+  serviceId?: string;
   status: 'pending' | 'running' | 'succeeded' | 'failed';
   branch: string;
   commitSha: string | null;

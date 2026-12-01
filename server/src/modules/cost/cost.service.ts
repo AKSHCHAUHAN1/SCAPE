@@ -36,6 +36,7 @@ export async function estimateConfiguredServiceCost(input: ServiceCostEstimateRe
       ec2InstanceType: input.ec2InstanceType,
       requestedVcpu: input.requestedVcpu,
       requestedMemoryGiB: input.requestedMemoryGiB,
+      includeDatabase: input.includeDatabase,
       expectedDurationHours: input.expectedDurationHours,
     });
   } catch (error) {

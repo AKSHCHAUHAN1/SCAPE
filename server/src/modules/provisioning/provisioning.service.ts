@@ -80,12 +80,19 @@ export async function getJobById(jobId: string, ownerId: string) {
 export async function retryJob(jobId: string, userId: string) {
   const job = await getJobById(jobId, userId);
 
-  if (job.status === 'queued' || job.status === 'running') {
+  if (!['failed', 'rolled_back', 'manual_intervention_required'].includes(job.status)) {
     throw new AppError(409, 'JOB_NOT_FAILED', 'Only failed jobs can be retried');
   }
 
   // Resolve the service through the authenticated owner boundary.
   const service = await getServiceById(job.serviceId, userId);
+  if (service.status === 'active' || service.status === 'decommissioned' || service.status === 'decommissioning') {
+    throw new AppError(
+      409,
+      'SERVICE_STATE_INVALID',
+      `Cannot retry provisioning while the service is ${service.status}`,
+    );
+  }
   
   // Get template path
   const templateResult = await query(
@@ -96,6 +103,17 @@ export async function retryJob(jobId: string, userId: string) {
     throw new AppError(404, 'TEMPLATE_NOT_FOUND', 'Service template not found');
   }
 
+  const lastDecommissionAudit = await query<{ action: string }>(
+    `SELECT action FROM audit_logs
+     WHERE resource_type = 'service' AND resource_id = $1
+       AND action IN ('service.decommission_failed', 'service.decommission_requested', 'service.create')
+     ORDER BY created_at DESC LIMIT 1`,
+    [service.id],
+  );
+  const isDecommissionRetry =
+    lastDecommissionAudit.rows[0]?.action === 'service.decommission_failed'
+    || lastDecommissionAudit.rows[0]?.action === 'service.decommission_requested';
+
   // Update job and service status
   const updateResult = await query<JobRow>(
     `UPDATE provisioning_jobs 
@@ -105,30 +123,38 @@ export async function retryJob(jobId: string, userId: string) {
     [job.id],
   );
   await query(
-    `UPDATE services SET status = 'pending', updated_at = NOW() WHERE id = $1`,
-    [service.id],
+    `UPDATE services SET status = $2, updated_at = NOW() WHERE id = $1`,
+    [service.id, isDecommissionRetry ? 'decommissioning' : 'pending'],
   );
 
   // Enqueue job again
-  await provisioningQueue.add('provision', {
-    jobId: job.id,
-    serviceId: service.id,
-    serviceName: service.name,
-    templateId: service.templateId,
-    templateType: templateResult.rows[0].template_type,
-    terraformModulePath: templateResult.rows[0].terraform_module_path,
-    repositoryUrl: service.repositoryUrl,
-    region: service.region,
-    environment: service.environment,
-    computeMode: service.computeMode ?? 'fargate',
-    ec2InstanceType: service.ec2InstanceType ?? undefined,
-    requestedVcpu: service.requestedVcpu ?? 1,
-    requestedMemoryGiB: service.requestedMemoryGiB ?? 2,
-    workloadProfile: service.workloadProfile,
-    expectedDurationHours: service.expectedDurationHours,
-    ownerId: userId,
-    triggeredBy: userId,
-  });
+  await provisioningQueue.add(
+    isDecommissionRetry ? 'decommission' : 'provision',
+    {
+      jobId: job.id,
+      serviceId: service.id,
+      serviceName: service.name,
+      templateId: service.templateId,
+      templateType: templateResult.rows[0].template_type,
+      terraformModulePath: templateResult.rows[0].terraform_module_path,
+      repositoryUrl: service.repositoryUrl ?? undefined,
+      region: service.region,
+      environment: service.environment,
+      computeMode: service.computeMode ?? 'fargate',
+      ec2InstanceType: service.ec2InstanceType ?? undefined,
+      requestedVcpu: service.requestedVcpu ?? 1,
+      requestedMemoryGiB: service.requestedMemoryGiB ?? 2,
+      workloadProfile: service.workloadProfile,
+      includeDatabase: service.includeDatabase,
+      containerPort: service.containerPort,
+      healthCheckPath: service.healthCheckPath,
+      buildCommand: service.buildCommand,
+      outputDirectory: service.outputDirectory,
+      expectedDurationHours: service.expectedDurationHours,
+      ownerId: userId,
+      triggeredBy: userId,
+    },
+  );
 
   await logAction({
     actorId: userId,

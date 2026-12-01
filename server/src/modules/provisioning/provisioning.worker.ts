@@ -214,12 +214,25 @@ export async function processProvisioningJob(job: Job<ProvisioningJobData>) {
       ec2InstanceType,
       requestedVcpu = 1,
       requestedMemoryGiB = 2,
+      includeDatabase,
+      containerPort = 3000,
+      healthCheckPath = '/health',
+      buildCommand,
+      outputDirectory,
       ownerId,
       triggeredBy,
     } = job.data;
     const templateType = queuedTemplateType || (
-      terraformModulePath.includes('static-frontend') ? 'static-frontend' : 'nodejs-api'
+      terraformModulePath.includes('static-frontend')
+        ? 'static-frontend'
+        : terraformModulePath.includes('python-api')
+          ? 'python-api'
+          : terraformModulePath.includes('container-api')
+            ? 'container-api'
+            : 'nodejs-api'
     );
+    const isApiTemplate = templateType !== 'static-frontend';
+    const resolvedIncludeDatabase = includeDatabase ?? (templateType !== 'container-api' && isApiTemplate);
 
     logger.info({ jobId, serviceId, serviceName }, 'Starting provisioning job');
 
@@ -254,6 +267,9 @@ export async function processProvisioningJob(job: Job<ProvisioningJobData>) {
         ec2InstanceType,
         requestedVcpu,
         requestedMemoryGiB,
+        containerPort,
+        healthCheckPath,
+        includeDatabase: resolvedIncludeDatabase,
         ownerId,
         githubRepository: sourceRepository.fullName,
         githubOwnerId: sourceRepository.ownerId,
@@ -282,12 +298,15 @@ export async function processProvisioningJob(job: Job<ProvisioningJobData>) {
         service_id: serviceId,
         region,
         environment,
-        ...(terraformModulePath.endsWith('nodejs-api')
+        ...(isApiTemplate
           ? {
             compute_mode: computeMode,
             ec2_instance_type: ec2InstanceType || 't3.small',
             requested_vcpu: requestedVcpu,
             requested_memory_gib: requestedMemoryGiB,
+            container_port: containerPort,
+            health_check_path: healthCheckPath,
+            include_database: resolvedIncludeDatabase,
           }
           : {}),
         owner_id: ownerId,
@@ -325,6 +344,8 @@ export async function processProvisioningJob(job: Job<ProvisioningJobData>) {
           templateType: templateType as ServiceTemplateType,
           repositoryUrl,
           region,
+          buildCommand: buildCommand ?? undefined,
+          outputDirectory: outputDirectory ?? undefined,
           terraformOutputs: outputs,
         });
         if (!integration.workflowCommitted || !integration.webhookRegistered) {
@@ -431,6 +452,9 @@ export const provisioningWorker = new Worker<ProvisioningJobData>(
   {
     connection: redisConnection,
     concurrency: 5, // Run up to 5 Terraform jobs concurrently
+    lockDuration: 120_000, // 2m lock (renewed automatically every 60s)
+    stalledInterval: 60_000,
+    maxStalledCount: 0, // Never double-run Terraform jobs holding remote state locks
   },
 );
 

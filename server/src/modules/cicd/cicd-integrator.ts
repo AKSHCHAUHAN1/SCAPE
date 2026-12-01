@@ -42,6 +42,8 @@ export interface CicdIntegrationPayload {
   templateType: ServiceTemplateType;
   repositoryUrl: string;
   region: string;
+  buildCommand?: string;
+  outputDirectory?: string;
   terraformOutputs: Record<string, TerraformOutput>;
 }
 
@@ -67,6 +69,8 @@ export class CicdIntegrator {
       templateType,
       repositoryUrl,
       region,
+      buildCommand,
+      outputDirectory,
       terraformOutputs,
     } = payload;
 
@@ -97,6 +101,7 @@ export class CicdIntegrator {
       region,
       String(awsRoleArn),
       terraformOutputs,
+      { buildCommand, outputDirectory },
     );
 
     const workflowYaml = await renderWorkflowYaml(templateType, workflowData);
@@ -227,11 +232,14 @@ export class CicdIntegrator {
     region: string,
     awsRoleArn: string,
     outputs: Record<string, TerraformOutput>,
+    options?: { buildCommand?: string; outputDirectory?: string },
   ) {
     const baseData = {
       serviceName,
       awsRegion: region,
       awsRoleArn,
+      buildCommand: options?.buildCommand,
+      outputDirectory: options?.outputDirectory,
     };
 
     if (templateType !== 'static-frontend') {

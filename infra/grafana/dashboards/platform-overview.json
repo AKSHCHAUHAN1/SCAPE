@@ -1,0 +1,42 @@
+{
+  "title": "SCAPE Platform Overview",
+  "uid": "scape-platform-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "API Uptime (s)",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "targets": [{ "expr": "scape_uptime_seconds", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "HTTP Request Rate (req/s)",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "targets": [{ "expr": "sum(rate(scape_http_requests_total[5m]))", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Average Request Duration (ms)",
+      "gridPos": { "h": 4, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "(rate(scape_http_request_duration_seconds_sum[5m]) / clamp_min(rate(scape_http_request_duration_seconds_count[5m]), 1)) * 1000",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "bargauge",
+      "title": "Provisioning Queue Jobs",
+      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 4 },
+      "targets": [{ "expr": "scape_queue_jobs", "legendFormat": "{{state}}", "refId": "A" }]
+    }
+  ]
+}

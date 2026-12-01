@@ -19,6 +19,7 @@ CMD ["npm", "run", "dev"]
 FROM node:24-alpine AS production
 WORKDIR /app
 ENV NODE_ENV=production
+COPY --from=hashicorp/terraform:1.9 /bin/terraform /usr/local/bin/terraform
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist

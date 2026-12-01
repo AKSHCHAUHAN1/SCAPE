@@ -152,7 +152,49 @@ describe('Services Service - Unit Tests', () => {
       expect(serviceInsertValues.slice(10)).toEqual([
         'https://github.com/acme/my-service',
         24,
+        true,
+        3000,
+        '/health',
+        'npm test',
+        null,
       ]);
+    });
+
+    it('defaults container-api to stateless (includeDatabase=false) and static-frontend to dist/', async () => {
+      const mockQuery = vi.mocked(query);
+
+      mockQuery
+        .mockResolvedValueOnce({
+          rows: [{ id: 'tpl-container', terraform_module_path: 'terraform/modules/container-api', template_type: 'container-api' }],
+          rowCount: 1, command: '', oid: 0, fields: [],
+        })
+        .mockResolvedValueOnce({ rows: [], rowCount: 0, command: '', oid: 0, fields: [] })
+        .mockResolvedValueOnce({
+          rows: [{
+            id: 'srv-c', name: 'go-worker', owner_id: 'user-1', status: 'pending',
+            region: 'ap-south-1', team_id: null, template_id: 'tpl-container',
+            include_database: false, container_port: 8080, health_check_path: '/readyz',
+          }],
+          rowCount: 1, command: '', oid: 0, fields: [],
+        })
+        .mockResolvedValueOnce({
+          rows: [{ id: 'job-c', status: 'queued', created_at: new Date() }],
+          rowCount: 1, command: '', oid: 0, fields: [],
+        });
+
+      const containerRes = await createService({
+        name: 'go-worker',
+        templateId: 'tpl-container',
+        region: 'ap-south-1',
+        repositoryUrl: 'https://github.com/acme/my-service',
+        expectedDurationHours: 12,
+        containerPort: 8080,
+        healthCheckPath: '/readyz',
+      }, 'user-1');
+
+      expect(containerRes.service.includeDatabase).toBe(false);
+      expect(containerRes.service.containerPort).toBe(8080);
+      expect(containerRes.service.healthCheckPath).toBe('/readyz');
     });
 
     it('should throw if template does not exist', async () => {

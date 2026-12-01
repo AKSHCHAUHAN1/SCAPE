@@ -225,4 +225,37 @@ describe('WebhookController', () => {
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(200);
   });
+
+  it('matches push events strictly by exact repository URL', async () => {
+    const body = {
+      ref: 'refs/heads/main',
+      after: 'deadbeef1234',
+      pusher: { name: 'dev-user' },
+      repository: {
+        name: 'api',
+        full_name: 'acme/api',
+        html_url: 'https://github.com/acme/api',
+      },
+    };
+    const payload = JSON.stringify(body);
+
+    req.headers['x-github-event'] = 'push';
+    req.headers['x-hub-signature-256'] = computeSignature(payload, 'test-secret-key-12345');
+    req.rawBody = Buffer.from(payload);
+    req.body = body;
+
+    mockQuery.mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 'svc-1', owner_id: 'usr-1' }] });
+
+    await handleGitHubWebhook(req, res, next);
+
+    expect(mockQuery).toHaveBeenCalledWith(
+      expect.stringContaining('LOWER(repository_url) = LOWER($1)'),
+      ['https://github.com/acme/api', 'https://github.com/acme/api.git'],
+    );
+    expect(logAction).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'push.received',
+      resourceId: 'svc-1',
+    }));
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
 });

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Check,
@@ -22,12 +22,19 @@ interface ProvisioningProgressProps {
   onRetry?: () => void;
   serviceName?: string;
   isRetrying?: boolean;
+  mode?: 'provision' | 'decommission';
 }
 
-const STEPS = [
+const PROVISION_STEPS = [
   { id: 1, label: 'Request accepted', description: 'The service request is in the provisioning queue.' },
   { id: 2, label: 'Terraform provisioning', description: 'Infrastructure is being applied in the selected AWS region.' },
   { id: 3, label: 'Service ready', description: 'The provisioning job completed successfully.' },
+];
+
+const DECOMMISSION_STEPS = [
+  { id: 1, label: 'Teardown queued', description: 'The decommission request is in the job queue.' },
+  { id: 2, label: 'Terraform destroying', description: 'Cloud resources are being removed from AWS.' },
+  { id: 3, label: 'Infrastructure removed', description: 'Cloud infrastructure has been decommissioned.' },
 ];
 
 export const ProvisioningProgress: React.FC<ProvisioningProgressProps> = ({
@@ -39,13 +46,22 @@ export const ProvisioningProgress: React.FC<ProvisioningProgressProps> = ({
   onRetry,
   serviceName = 'service',
   isRetrying = false,
+  mode = 'provision',
 }) => {
   const [copied, setCopied] = useState(false);
   const [isLogsExpanded, setIsLogsExpanded] = useState(Boolean(logs));
+  const userToggledLogsRef = useRef(false);
   const logsEndRef = useRef<HTMLDivElement>(null);
+  const steps = mode === 'decommission' ? DECOMMISSION_STEPS : PROVISION_STEPS;
   const failed = status === 'failed' || status === 'rolled_back' || status === 'manual_intervention_required';
   const activeStep = status === 'succeeded' ? 3 : status === 'running' || failed ? 2 : 1;
   const logLines = logs?.trim() ? logs.trim().split('\n') : [];
+
+  useEffect(() => {
+    if (logs && !userToggledLogsRef.current) {
+      setIsLogsExpanded(true);
+    }
+  }, [logs]);
 
   const handleCopyLogs = async () => {
     if (!logs) return;
@@ -87,7 +103,7 @@ export const ProvisioningProgress: React.FC<ProvisioningProgressProps> = ({
       </div>
 
       <div className="grid gap-3 p-4 sm:grid-cols-3 sm:p-5" aria-live="polite">
-        {STEPS.map((step) => {
+        {steps.map((step) => {
           const isCompleted = status === 'succeeded' || step.id < activeStep;
           const isCurrent = !failed && status !== 'succeeded' && step.id === activeStep;
           const isFailed = failed && step.id === activeStep;
@@ -148,7 +164,10 @@ export const ProvisioningProgress: React.FC<ProvisioningProgressProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setIsLogsExpanded((expanded) => !expanded)}
+              onClick={() => {
+                userToggledLogsRef.current = true;
+                setIsLogsExpanded((expanded) => !expanded);
+              }}
               className="rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-white/10"
               aria-label={isLogsExpanded ? 'Collapse Terraform output' : 'Expand Terraform output'}
               aria-expanded={isLogsExpanded}

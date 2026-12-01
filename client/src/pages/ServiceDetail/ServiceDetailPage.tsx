@@ -10,11 +10,13 @@ import {
   useServiceHealth,
   useServiceJobs,
   useServiceDeployments,
+  useServiceAuditLogs,
   useCreateDeployment,
   useRetryProvisioningJob,
 } from '../../hooks/useServiceDetail.js';
 import { useDeleteService } from '../../hooks/useServices.js';
 import { getApiErrorMessage } from '../../utils/index.js';
+import { getTemplateMeta } from '../../utils/templateMeta.js';
 import {
   Server,
   Globe,
@@ -29,6 +31,7 @@ import {
   Terminal,
   Shield,
   Code,
+  Activity,
 } from 'lucide-react';
 
 export const ServiceDetailPage: React.FC = () => {
@@ -39,12 +42,13 @@ export const ServiceDetailPage: React.FC = () => {
   const { data: serviceHealth, isLoading: healthLoading } = useServiceHealth(id);
   const { data: jobs = [] } = useServiceJobs(id);
   const { data: deployments = [] } = useServiceDeployments(id);
+  const { data: auditLogs = [] } = useServiceAuditLogs(id);
 
   const createDeploymentMutation = useCreateDeployment();
   const retryJobMutation = useRetryProvisioningJob();
   const deleteServiceMutation = useDeleteService();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'deployments' | 'jobs' | 'config'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'deployments' | 'jobs' | 'activity' | 'config'>('overview');
   const [showDeployModal, setShowDeployModal] = useState(false);
   const [showDecommissionModal, setShowDecommissionModal] = useState(false);
   const [decommissionError, setDecommissionError] = useState<string | null>(null);
@@ -227,6 +231,7 @@ export const ServiceDetailPage: React.FC = () => {
             { key: 'overview', label: 'Overview & Infrastructure', icon: Server },
             { key: 'deployments', label: `Deployments (${deployments.length})`, icon: GitBranch },
             { key: 'jobs', label: `Provisioning Pipeline (${jobs.length})`, icon: Terminal },
+            { key: 'activity', label: `Activity (${auditLogs.length})`, icon: Activity },
             { key: 'config', label: 'Configuration & Policy', icon: Shield },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -280,6 +285,7 @@ export const ServiceDetailPage: React.FC = () => {
                   <Layers className="w-4 h-4 text-secondary" /> Template
                 </div>
                 <p className="text-sm font-semibold text-text truncate">{service.templateName || service.templateId}</p>
+                <p className="mt-1 text-[11px] text-text-muted">{getTemplateMeta(service.templateType, service.templateName).runtimeLabel}</p>
               </div>
               <div className="p-4 rounded-2xl bg-surface border border-border">
                 <div className="flex items-center gap-2 text-xs text-text-muted mb-2">
@@ -293,16 +299,26 @@ export const ServiceDetailPage: React.FC = () => {
                 </div>
                 <p className="text-sm font-mono font-semibold text-text">{service.region}</p>
               </div>
-              {service.templateName !== 'Static Frontend' && (
+              {getTemplateMeta(service.templateType, service.templateName).isApi ? (
                 <div className="p-4 rounded-2xl bg-surface border border-border">
                   <div className="flex items-center gap-2 text-xs text-text-muted mb-2">
-                    <Server className="w-4 h-4 text-secondary" /> Compute
+                    <Server className="w-4 h-4 text-secondary" /> Compute &amp; DB
                   </div>
                   <p className="text-sm font-semibold text-text">
                     {service.computeMode === 'ec2' ? `EC2 · ${service.ec2InstanceType ?? 'custom'}` : 'AWS Fargate'}
                   </p>
                   <p className="mt-1 text-[11px] text-text-muted">
-                    {service.requestedVcpu} vCPU · {service.requestedMemoryGiB} GiB
+                    {service.requestedVcpu} vCPU · {service.requestedMemoryGiB} GiB · {service.includeDatabase ? 'RDS' : 'Stateless'}
+                  </p>
+                </div>
+              ) : (
+                <div className="p-4 rounded-2xl bg-surface border border-border">
+                  <div className="flex items-center gap-2 text-xs text-text-muted mb-2">
+                    <Globe className="w-4 h-4 text-secondary" /> Static hosting
+                  </div>
+                  <p className="text-sm font-semibold text-text">S3 + CloudFront</p>
+                  <p className="mt-1 font-mono text-[11px] text-text-muted">
+                    {service.buildCommand || 'npm run build'} → {service.outputDirectory || 'dist'}/
                   </p>
                 </div>
               )}
@@ -337,6 +353,7 @@ export const ServiceDetailPage: React.FC = () => {
                   onRetry={handleRetryJob}
                   serviceName={service.name}
                   isRetrying={retryJobMutation.isPending}
+                  mode={service.status === 'decommissioning' || service.status === 'decommissioned' ? 'decommission' : 'provision'}
                 />
               </div>
             )}
@@ -355,7 +372,9 @@ export const ServiceDetailPage: React.FC = () => {
               </div>
               <button
                 onClick={() => setShowDeployModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary text-white text-xs font-semibold rounded-xl hover:bg-primary-hover transition-colors cursor-pointer"
+                disabled={service.status !== 'active' || !service.repositoryUrl}
+                title={service.status !== 'active' ? 'Only active services can be deployed' : !service.repositoryUrl ? 'A GitHub repository is not connected yet' : undefined}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary text-white text-xs font-semibold rounded-xl hover:bg-primary-hover transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Play className="w-3 h-3 fill-current" />
                 <span>Trigger Deployment</span>
@@ -451,6 +470,7 @@ export const ServiceDetailPage: React.FC = () => {
                     onRetry={handleRetryJob}
                     serviceName={service.name}
                     isRetrying={retryJobMutation.isPending}
+                    mode={service.status === 'decommissioning' || service.status === 'decommissioned' ? 'decommission' : 'provision'}
                   />
                 )}
 
@@ -492,7 +512,79 @@ export const ServiceDetailPage: React.FC = () => {
           </div>
         )}
 
-        {/* ================= TAB 4: CONFIGURATION ================= */}
+        {/* ================= TAB 4: ACTIVITY LOG ================= */}
+        {activeTab === 'activity' && (
+          <div className="space-y-4">
+            <div>
+              <h3 className="text-base font-bold text-text">Service Activity & Audit Trail</h3>
+              <p className="text-xs text-text-secondary">
+                Immutable append-only lifecycle events recorded for this service, its provisioning jobs, and deployments
+              </p>
+            </div>
+
+            {auditLogs.length === 0 ? (
+              <EmptyState
+                icon={Activity}
+                title="No Activity Recorded"
+                description="Lifecycle events will appear here as provisioning, deployments, and updates occur."
+              />
+            ) : (
+              <DataTable
+                data={auditLogs}
+                keyExtractor={(entry) => entry.id}
+                columns={[
+                  {
+                    key: 'action',
+                    header: 'Event',
+                    sortable: true,
+                    render: (entry) => (
+                      <span className="font-mono text-xs font-semibold text-primary">
+                        {entry.action}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: 'resourceType',
+                    header: 'Resource',
+                    sortable: true,
+                    render: (entry) => (
+                      <span className="text-xs text-text-secondary capitalize">
+                        {entry.resourceType.replace('_', ' ')}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: 'details',
+                    header: 'Details',
+                    render: (entry) => {
+                      const summary = Object.entries(entry.payload || {})
+                        .slice(0, 3)
+                        .map(([k, v]) => `${k}: ${String(v)}`)
+                        .join(' · ');
+                      return (
+                        <span className="font-mono text-[11px] text-text-muted break-all">
+                          {summary || '—'}
+                        </span>
+                      );
+                    },
+                  },
+                  {
+                    key: 'createdAt',
+                    header: 'Timestamp',
+                    sortable: true,
+                    render: (entry) => (
+                      <span className="text-xs text-text-secondary">
+                        {new Date(entry.createdAt).toLocaleString()}
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+            )}
+          </div>
+        )}
+
+        {/* ================= TAB 5: CONFIGURATION ================= */}
         {activeTab === 'config' && (
           <div className="space-y-4">
             <h3 className="text-base font-bold text-text">Service Metadata & Policies</h3>
@@ -514,15 +606,38 @@ export const ServiceDetailPage: React.FC = () => {
                   <span className="text-text-muted block text-[11px] mb-1">TAG_MANAGED_BY</span>
                   <span className="text-emerald-400 font-bold">scape</span>
                 </div>
+                <div className="p-3 bg-bg-secondary rounded-xl">
+                  <span className="text-text-muted block text-[11px] mb-1">TECH_TEMPLATE</span>
+                  <span className="text-text font-bold">
+                    {getTemplateMeta(service.templateType, service.templateName).type} ({getTemplateMeta(service.templateType, service.templateName).runtimeLabel})
+                  </span>
+                </div>
+                {getTemplateMeta(service.templateType, service.templateName).isApi ? (
+                  <>
+                    <div className="p-3 bg-bg-secondary rounded-xl">
+                      <span className="text-text-muted block text-[11px] mb-1">CONTAINER_ENDPOINT</span>
+                      <span className="text-text font-bold">:{service.containerPort ?? 3000} · {service.healthCheckPath ?? '/health'}</span>
+                    </div>
+                    <div className="p-3 bg-bg-secondary rounded-xl">
+                      <span className="text-text-muted block text-[11px] mb-1">DATABASE_TIER</span>
+                      <span className="text-text font-bold">{service.includeDatabase ? 'RDS PostgreSQL (db.t3.micro)' : 'Stateless (No RDS)'}</span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="p-3 bg-bg-secondary rounded-xl">
+                    <span className="text-text-muted block text-[11px] mb-1">STATIC_BUILD</span>
+                    <span className="text-text font-bold">{service.buildCommand || 'npm run build'} → {service.outputDirectory || 'dist'}/</span>
+                  </div>
+                )}
               </div>
 
-              <div className="pt-4 border-t border-border/80">
-                <h4 className="text-xs font-bold text-text mb-2 flex items-center gap-1.5">
+              <div className="pt-4 border-t border-border/80 space-y-2">
+                <h4 className="text-xs font-bold text-text flex items-center gap-1.5">
                   <Code className="w-3.5 h-3.5 text-primary" />
                   <span>Generated CI/CD Workflow Location</span>
                 </h4>
                 <div className="p-3 bg-bg-secondary rounded-xl font-mono text-xs text-text-secondary">
-                  .github/workflows/deploy.yml
+                  .github/workflows/deploy.yml — {getTemplateMeta(service.templateType, service.templateName).pipelineSummary}
                 </div>
               </div>
             </div>

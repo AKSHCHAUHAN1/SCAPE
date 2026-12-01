@@ -19,11 +19,9 @@ export const redisConnection = new IORedis({
 export const provisioningQueue = new Queue('provisioning', {
   connection: redisConnection,
   defaultJobOptions: {
-    attempts: 3,
-    backoff: {
-      type: 'exponential',
-      delay: 5000,
-    },
+    // Terraform provisioning manages its own rollback and DynamoDB state locks,
+    // so BullMQ must not auto-retry failed/long-running jobs concurrently.
+    attempts: 1,
     removeOnComplete: { count: 100 },
     removeOnFail: { count: 500 },
   },

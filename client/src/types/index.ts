@@ -54,6 +54,7 @@ export interface Service {
   ownerId: string;
   templateId: string;
   templateName?: string | null;
+  templateType?: 'static-frontend' | 'nodejs-api' | 'python-api' | 'container-api' | null;
   status: ServiceStatus;
   region: string;
   environment: 'development' | 'staging' | 'production';
@@ -64,6 +65,11 @@ export interface Service {
   requestedVcpu?: number;
   requestedMemoryGiB?: number;
   workloadProfile?: 'bursty' | 'balanced' | 'compute' | 'memory';
+  includeDatabase?: boolean;
+  containerPort?: number;
+  healthCheckPath?: string;
+  buildCommand?: string | null;
+  outputDirectory?: string | null;
   expectedDurationHours?: number;
   infrastructureStartedAt?: string | null;
   infrastructureDecommissionedAt?: string | null;
@@ -155,6 +161,11 @@ export interface CreateServiceInput {
   requestedVcpu?: number;
   requestedMemoryGiB?: number;
   workloadProfile?: 'bursty' | 'balanced' | 'compute' | 'memory';
+  includeDatabase?: boolean;
+  containerPort?: number;
+  healthCheckPath?: string;
+  buildCommand?: string;
+  outputDirectory?: string;
 }
 
 export interface CreateServiceResponse {
@@ -222,4 +233,16 @@ export interface CreateDeploymentInput {
   serviceId: string;
   branch?: 'main';
 }
+
+export interface AuditLogEntry {
+  id: string;
+  actorId: string | null;
+  action: string;
+  resourceType: string;
+  resourceId: string | null;
+  payload: Record<string, unknown>;
+  ipAddress: string | null;
+  createdAt: string;
+}
+
 

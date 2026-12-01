@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { servicesApi } from '../api/services.js';
 import { deploymentsApi } from '../api/deployments.js';
 import { costsApi } from '../api/costs.js';
+import { auditApi } from '../api/audit.js';
 import type { CreateDeploymentInput } from '../types/index.js';
 
 export function useService(serviceId: string | undefined) {
@@ -77,6 +78,23 @@ export function useRetryProvisioningJob() {
       queryClient.invalidateQueries({ queryKey: ['service'] });
       queryClient.invalidateQueries({ queryKey: ['services'] });
       queryClient.invalidateQueries({ queryKey: ['platformMetrics'] });
+      queryClient.invalidateQueries({ queryKey: ['serviceAuditLogs'] });
+      queryClient.invalidateQueries({ queryKey: ['accountAuditLogs'] });
     },
+  });
+}
+
+export function useServiceAuditLogs(serviceId: string | undefined) {
+  return useQuery({
+    queryKey: ['serviceAuditLogs', serviceId],
+    queryFn: () => (serviceId ? auditApi.getServiceAuditLogs(serviceId) : Promise.reject('No ID')),
+    enabled: Boolean(serviceId),
+  });
+}
+
+export function useAccountAuditLogs(limit = 25) {
+  return useQuery({
+    queryKey: ['accountAuditLogs', limit],
+    queryFn: () => auditApi.getAccountAuditLogs({ limit }),
   });
 }

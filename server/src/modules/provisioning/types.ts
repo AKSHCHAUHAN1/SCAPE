@@ -71,6 +71,11 @@ export interface ProvisioningJobData {
   requestedVcpu?: number;
   requestedMemoryGiB?: number;
   workloadProfile?: 'bursty' | 'balanced' | 'compute' | 'memory';
+  includeDatabase?: boolean;
+  containerPort?: number;
+  healthCheckPath?: string;
+  buildCommand?: string | null;
+  outputDirectory?: string | null;
   expectedDurationHours?: number;
   ownerId: string;
   triggeredBy: string;
@@ -145,6 +150,9 @@ export interface EnvironmentConfig {
   ec2InstanceType?: string;
   requestedVcpu?: number;
   requestedMemoryGiB?: number;
+  containerPort?: number;
+  healthCheckPath?: string;
+  includeDatabase?: boolean;
   ownerId: string;
   githubRepository: string;
   githubOwnerId: number;

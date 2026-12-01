@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { pool, query } from '../../database/index.js';
 import { redisConnection } from '../../queue/index.js';
 import { logger } from '../../utils/logger.js';
+import { renderPrometheusMetrics } from '../../utils/metrics.js';
 
 const SERVER_START_TIME = Date.now();
 
@@ -62,20 +63,21 @@ export async function getMetrics(req: Request, res: Response): Promise<void> {
     costTotalRes,
     queueHealth,
   ] = await Promise.all([
-    query('SELECT COUNT(*) AS total FROM services WHERE owner_id = $1', [ownerId]),
+    query("SELECT COUNT(*) AS total FROM services WHERE owner_id = $1 AND status <> 'decommissioned'", [ownerId]),
     query("SELECT COUNT(*) AS total FROM services WHERE owner_id = $1 AND status = 'active'", [ownerId]),
-    query("SELECT COUNT(*) AS total FROM services WHERE owner_id = $1 AND status IN ('pending','provisioning')", [ownerId]),
+    query("SELECT COUNT(*) AS total FROM services WHERE owner_id = $1 AND status IN ('pending','provisioning','decommissioning')", [ownerId]),
     query("SELECT COUNT(*) AS total FROM services WHERE owner_id = $1 AND status = 'failed'", [ownerId]),
     query(
       `SELECT COUNT(*) AS total FROM deployments d
-       JOIN services s ON s.id = d.service_id WHERE s.owner_id = $1`,
+       JOIN services s ON s.id = d.service_id
+       WHERE s.owner_id = $1 AND s.status <> 'decommissioned'`,
       [ownerId],
     ),
     query(
-      `SELECT d.id, d.status, d.branch, d.commit_sha, d.started_at, d.completed_at, s.name AS service_name
+      `SELECT d.id, d.service_id, d.status, d.branch, d.commit_sha, d.started_at, d.completed_at, s.name AS service_name
        FROM deployments d
        JOIN services s ON s.id = d.service_id
-       WHERE s.owner_id = $1
+       WHERE s.owner_id = $1 AND s.status <> 'decommissioned'
        ORDER BY d.created_at DESC
        LIMIT 10`,
       [ownerId],
@@ -83,12 +85,13 @@ export async function getMetrics(req: Request, res: Response): Promise<void> {
     query(
       `SELECT COUNT(*) AS total FROM provisioning_jobs j
        JOIN services s ON s.id = j.service_id
-       WHERE s.owner_id = $1 AND j.status IN ('queued','running')`,
+       WHERE s.owner_id = $1 AND s.status <> 'decommissioned' AND j.status IN ('queued','running')`,
       [ownerId],
     ),
     query(
       `SELECT COUNT(*) AS count, SUM(c.amount_usd) AS total FROM cost_records c
-       JOIN services s ON s.id = c.service_id WHERE s.owner_id = $1`,
+       JOIN services s ON s.id = c.service_id
+       WHERE s.owner_id = $1 AND s.status <> 'decommissioned'`,
       [ownerId],
     ),
     redisConnection.ping(),
@@ -98,6 +101,7 @@ export async function getMetrics(req: Request, res: Response): Promise<void> {
     Number(result.rows[0][field]);
   const recentDeployments = recentDeploymentsRes.rows.map((d: any) => ({
     id: d.id,
+    serviceId: d.service_id,
     status: d.status,
     branch: d.branch,
     commitSha: d.commit_sha,
@@ -115,7 +119,7 @@ export async function getMetrics(req: Request, res: Response): Promise<void> {
      FROM (
        SELECT d.status FROM deployments d
        JOIN services s ON s.id = d.service_id
-       WHERE s.owner_id = $1
+       WHERE s.owner_id = $1 AND s.status <> 'decommissioned'
        ORDER BY d.created_at DESC LIMIT 20
      ) sub
      GROUP BY status`,
@@ -181,14 +185,8 @@ function formatUptime(ms: number): string {
  * Spec: 05-Backend-API, 11-Testing-and-Deployment, 14-Forge-Master-Instructions.
  */
 export async function getPrometheusMetrics(_req: Request, res: Response): Promise<void> {
-  const uptimeSeconds = (Date.now() - SERVER_START_TIME) / 1000;
-  const lines = [
-    '# HELP scape_uptime_seconds Total time the server has been running in seconds',
-    '# TYPE scape_uptime_seconds gauge',
-    `scape_uptime_seconds ${uptimeSeconds.toFixed(2)}`,
-    '',
-  ];
+  const payload = await renderPrometheusMetrics();
   res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
-  res.send(lines.join('\n'));
+  res.send(payload);
 }
 

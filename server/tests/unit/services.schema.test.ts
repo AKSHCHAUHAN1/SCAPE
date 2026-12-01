@@ -51,4 +51,25 @@ describe('createServiceSchema', () => {
       expectedDurationHours: 0,
     }).success).toBe(false);
   });
+
+  it('validates containerPort, healthCheckPath, and includeDatabase options', () => {
+    expect(createServiceSchema.safeParse({
+      ...baseInput,
+      containerPort: 8080,
+      healthCheckPath: '/healthz',
+      includeDatabase: false,
+      buildCommand: 'pytest',
+      outputDirectory: 'build',
+    }).success).toBe(true);
+
+    expect(createServiceSchema.safeParse({
+      ...baseInput,
+      healthCheckPath: 'healthz',
+    }).success).toBe(false);
+
+    expect(createServiceSchema.safeParse({
+      ...baseInput,
+      containerPort: 70000,
+    }).success).toBe(false);
+  });
 });

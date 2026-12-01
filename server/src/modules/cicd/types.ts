@@ -19,6 +19,8 @@ export interface WorkflowTemplateData {
   s3BucketName?: string;
   cloudFrontDistributionId?: string;
   awsRoleArn?: string;
+  buildCommand?: string;
+  outputDirectory?: string;
 }
 
 export type ServiceTemplateType = 'nodejs-api' | 'python-api' | 'container-api' | 'static-frontend';

@@ -27,6 +27,7 @@ describe('Health metrics account scope', () => {
         : sql.includes('SELECT d.id')
           ? [{
             id: 'deployment-1',
+            service_id: 'svc-1',
             status: 'succeeded',
             branch: 'main',
             commit_sha: 'abc123',
@@ -42,7 +43,7 @@ describe('Health metrics account scope', () => {
     }));
   });
 
-  it('scopes service, deployment, job, and cost queries to the authenticated owner', async () => {
+  it('scopes service, deployment, job, and cost queries to the authenticated owner and live services', async () => {
     const response = { json: vi.fn() } as unknown as Response;
     await getMetrics(
       { user: { userId: 'owner-1', email: 'owner@example.com', tokenUse: 'access' } } as Request,
@@ -54,11 +55,13 @@ describe('Health metrics account scope', () => {
       expect(sql).toContain('owner_id');
       expect(params).toEqual(['owner-1']);
     }
+    const recentDeploymentsSql = mockQuery.mock.calls[5][0] as string;
+    expect(recentDeploymentsSql).toContain("status <> 'decommissioned'");
 
     expect(response.json).toHaveBeenCalledWith(expect.objectContaining({
       platform: expect.objectContaining({
         deployments: expect.objectContaining({
-          recentDeployments: [expect.objectContaining({ serviceName: 'owned-service' })],
+          recentDeployments: [expect.objectContaining({ serviceId: 'svc-1', serviceName: 'owned-service' })],
         }),
       }),
     }));

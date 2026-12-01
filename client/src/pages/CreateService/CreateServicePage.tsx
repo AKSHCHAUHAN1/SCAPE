@@ -17,6 +17,7 @@ import {
   type ServiceUseCase,
   type WorkloadProfile,
 } from '../../utils/serviceAdvisor.js';
+import { getTemplateMeta, type TechTemplateType } from '../../utils/templateMeta.js';
 import {
   Sparkles,
   Server,
@@ -28,7 +29,18 @@ import {
   Shield,
   Zap,
   Info,
+  Box,
+  Cpu,
+  Database,
+  FolderOutput,
 } from 'lucide-react';
+
+function renderTemplateIcon(templateType: TechTemplateType) {
+  if (templateType === 'static-frontend') return <Globe className="w-6 h-6" />;
+  if (templateType === 'python-api') return <Cpu className="w-6 h-6" />;
+  if (templateType === 'container-api') return <Box className="w-6 h-6" />;
+  return <Server className="w-6 h-6" />;
+}
 
 export const CreateServicePage: React.FC = () => {
 
@@ -48,6 +60,11 @@ export const CreateServicePage: React.FC = () => {
   const [requestedVcpu, setRequestedVcpu] = useState(0.5);
   const [requestedMemoryGiB, setRequestedMemoryGiB] = useState(1);
   const [workloadProfile, setWorkloadProfile] = useState<WorkloadProfile>('bursty');
+  const [includeDatabase, setIncludeDatabase] = useState(true);
+  const [containerPort, setContainerPort] = useState(3000);
+  const [healthCheckPath, setHealthCheckPath] = useState('/health');
+  const [buildCommand, setBuildCommand] = useState('npm test');
+  const [outputDirectory, setOutputDirectory] = useState('dist');
   const [advisorEnabled, setAdvisorEnabled] = useState(false);
   const [serviceUseCase, setServiceUseCase] = useState<ServiceUseCase>('unsure');
   const [apiRuntime, setApiRuntime] = useState<ApiRuntime>('undecided');
@@ -66,8 +83,9 @@ export const CreateServicePage: React.FC = () => {
   const activeJob = createdJobs.find((job) => job.id === createdJobId) ?? createdJobs[0];
   const provisioningStatus = activeJob?.status ?? submittedStatus;
 
-  // Selected template object
+  // Selected template object & tech metadata
   const selectedTemplate = templates.find((t) => t.id === selectedTemplateId) || templates[0];
+  const selectedMeta = getTemplateMeta(selectedTemplate?.templateType, selectedTemplate?.name);
   const recommendationType = getRecommendedTemplateType(serviceUseCase, apiRuntime);
   const recommendedTemplate = templates.find((template) => template.templateType === recommendationType);
   const recommendedInstance = recommendEc2InstanceType(
@@ -75,6 +93,18 @@ export const CreateServicePage: React.FC = () => {
     requestedMemoryGiB,
     workloadProfile,
   );
+
+  const selectTemplateWithDefaults = (templateId: string) => {
+    setSelectedTemplateId(templateId);
+    const tpl = templates.find((t) => t.id === templateId);
+    if (!tpl) return;
+    const meta = getTemplateMeta(tpl.templateType, tpl.name);
+    setIncludeDatabase(meta.defaultIncludeDatabase);
+    setContainerPort(meta.defaultPort);
+    setHealthCheckPath(meta.defaultHealthPath);
+    setBuildCommand(meta.defaultBuildCommand);
+    setOutputDirectory(meta.defaultOutputDirectory || 'dist');
+  };
   // Validation
   const isValidName = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(serviceName) && serviceName.length >= 2;
   const isValidRegion = region.trim().length >= 5
@@ -89,7 +119,7 @@ export const CreateServicePage: React.FC = () => {
     setErrorMsg(null);
     if (currentStep === 1) {
       if (!selectedTemplateId && templates.length > 0) {
-        setSelectedTemplateId(templates[0].id);
+        selectTemplateWithDefaults(templates[0].id);
       }
       setCurrentStep(2);
     } else if (currentStep === 2) {
@@ -101,8 +131,20 @@ export const CreateServicePage: React.FC = () => {
         setErrorMsg('Enter an AWS region code, such as ap-south-1. SCAPE will not choose one for you.');
         return;
       }
-      if (selectedTemplate?.templateType !== 'static-frontend' && !isValidInstanceType) {
+      if (selectedMeta.isApi && !isValidInstanceType) {
         setErrorMsg('Choose an x86_64 EC2 instance type, such as t3.small or m8i.large.');
+        return;
+      }
+      if (selectedMeta.isApi && (!Number.isInteger(containerPort) || containerPort < 1 || containerPort > 65535)) {
+        setErrorMsg('Container port must be an integer between 1 and 65535.');
+        return;
+      }
+      if (selectedMeta.isApi && !healthCheckPath.trim().startsWith('/')) {
+        setErrorMsg('Health check path must start with / (for example /health).');
+        return;
+      }
+      if (!selectedMeta.isApi && !outputDirectory.trim()) {
+        setErrorMsg('Enter a publish output directory (for example dist).');
         return;
       }
       setCurrentStep(3);
@@ -152,13 +194,24 @@ export const CreateServicePage: React.FC = () => {
         expectedDurationHours,
         region,
         environment,
-        computeMode: selectedTemplate?.templateType === 'static-frontend' ? 'fargate' : computeMode,
-        ...(computeMode === 'ec2' && selectedTemplate?.templateType !== 'static-frontend'
+        computeMode: selectedMeta.isApi ? computeMode : 'fargate',
+        ...(computeMode === 'ec2' && selectedMeta.isApi
           ? { ec2InstanceType }
           : {}),
         requestedVcpu,
         requestedMemoryGiB,
         workloadProfile,
+        ...(selectedMeta.isApi
+          ? {
+            includeDatabase,
+            containerPort,
+            healthCheckPath: healthCheckPath.trim(),
+          }
+          : {
+            includeDatabase: false,
+            buildCommand: buildCommand.trim() || 'npm run build',
+            outputDirectory: outputDirectory.trim() || 'dist',
+          }),
       });
 
       setCreatedServiceId(res.service.id);
@@ -326,7 +379,7 @@ export const CreateServicePage: React.FC = () => {
                     <button
                       type="button"
                       disabled={!recommendedTemplate}
-                      onClick={() => recommendedTemplate && setSelectedTemplateId(recommendedTemplate.id)}
+                      onClick={() => recommendedTemplate && selectTemplateWithDefaults(recommendedTemplate.id)}
                       className="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
                     >
                       Use recommendation
@@ -345,13 +398,13 @@ export const CreateServicePage: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 {templates.map((tpl) => {
                   const isSelected = (selectedTemplateId || templates[0]?.id) === tpl.id;
-                  const isNodeApi = tpl.name.toLowerCase().includes('api') || tpl.name.toLowerCase().includes('node');
+                  const meta = getTemplateMeta(tpl.templateType, tpl.name);
 
                   return (
                     <button
                       type="button"
                       key={tpl.id}
-                      onClick={() => setSelectedTemplateId(tpl.id)}
+                      onClick={() => selectTemplateWithDefaults(tpl.id)}
                       aria-pressed={isSelected}
                       className={`w-full p-6 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between text-left ${
                         isSelected
@@ -366,8 +419,15 @@ export const CreateServicePage: React.FC = () => {
                       )}
 
                       <div>
-                        <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-primary/20 to-secondary/20 border border-primary/20 flex items-center justify-center text-primary mb-4">
-                          {isNodeApi ? <Server className="w-6 h-6" /> : <Globe className="w-6 h-6" />}
+                        <div className="flex items-center gap-3 mb-4">
+                          <div className={`w-12 h-12 rounded-xl bg-gradient-to-tr border flex items-center justify-center ${meta.iconBgClass}`}>
+                            {renderTemplateIcon(meta.type)}
+                          </div>
+                          <div>
+                            <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-bg-secondary text-text-secondary border border-border">
+                              {meta.badgeText}
+                            </span>
+                          </div>
                         </div>
 
                         <div className="flex items-center gap-2 mb-1.5">
@@ -377,8 +437,12 @@ export const CreateServicePage: React.FC = () => {
                           </span>
                         </div>
 
-                        <p className="text-xs text-text-secondary leading-relaxed mb-4">
+                        <p className="text-xs text-text-secondary leading-relaxed mb-3">
                           {tpl.description}
+                        </p>
+
+                        <p className="text-[11px] font-mono text-primary/90 bg-primary/5 border border-primary/15 rounded-lg px-2.5 py-1.5 mb-4">
+                          {meta.pipelineSummary}
                         </p>
                       </div>
 
@@ -491,8 +555,124 @@ export const CreateServicePage: React.FC = () => {
                 </div>
               </div>
 
-              {selectedTemplate?.templateType !== 'static-frontend' && (
+              <div className="rounded-xl border border-primary/15 bg-primary/5 p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold text-text">{selectedMeta.contractTitle}</h3>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-surface text-primary border border-primary/20">
+                    {selectedMeta.runtimeLabel}
+                  </span>
+                </div>
+                <ul className="space-y-1 text-[11px] text-text-secondary">
+                  {selectedMeta.contractItems.map((item) => (
+                    <li key={item}>• {item}</li>
+                  ))}
+                </ul>
+              </div>
+
+              {!selectedMeta.isApi && (
+                <div className="border-t border-border pt-5 space-y-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-text flex items-center gap-2">
+                      <FolderOutput className="w-4 h-4 text-primary" />
+                      <span>Static build &amp; CDN publishing</span>
+                    </h3>
+                    <p className="mt-1 text-[11px] text-text-secondary">
+                      The generated GitHub Actions workflow runs this build command and publishes the output directory to private S3 behind CloudFront.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="static-build-command" className="block text-xs font-semibold text-text mb-1.5">
+                        Build command
+                      </label>
+                      <input
+                        id="static-build-command"
+                        type="text"
+                        value={buildCommand}
+                        onChange={(event) => setBuildCommand(event.target.value)}
+                        placeholder="npm run build"
+                        className="w-full rounded-xl border border-border bg-bg-secondary px-3.5 py-2.5 font-mono text-sm text-text"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="static-output-dir" className="block text-xs font-semibold text-text mb-1.5">
+                        Publish output directory
+                      </label>
+                      <input
+                        id="static-output-dir"
+                        type="text"
+                        value={outputDirectory}
+                        onChange={(event) => setOutputDirectory(event.target.value)}
+                        placeholder="dist"
+                        className="w-full rounded-xl border border-border bg-bg-secondary px-3.5 py-2.5 font-mono text-sm text-text"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {selectedMeta.isApi && (
                 <div className="border-t border-border pt-5 space-y-5">
+                  <div>
+                    <h3 className="text-sm font-bold text-text flex items-center gap-2">
+                      <Database className="w-4 h-4 text-primary" />
+                      <span>Application container &amp; database</span>
+                    </h3>
+                    <p className="mt-1 text-[11px] text-text-secondary">
+                      Configure the port and health endpoint your {selectedTemplate?.name || 'API'} container serves, and whether Terraform should provision RDS PostgreSQL.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="container-port" className="block text-xs font-semibold text-text mb-1.5">
+                        Container HTTP port
+                      </label>
+                      <input
+                        id="container-port"
+                        type="number"
+                        min={1}
+                        max={65535}
+                        value={Number.isFinite(containerPort) ? containerPort : ''}
+                        onChange={(event) => {
+                          const parsed = Number(event.target.value);
+                          setContainerPort(Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 3000);
+                        }}
+                        className="w-full rounded-xl border border-border bg-bg-secondary px-3.5 py-2.5 font-mono text-sm text-text"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="health-check-path" className="block text-xs font-semibold text-text mb-1.5">
+                        ALB health check path
+                      </label>
+                      <input
+                        id="health-check-path"
+                        type="text"
+                        value={healthCheckPath}
+                        onChange={(event) => setHealthCheckPath(event.target.value)}
+                        placeholder="/health"
+                        className="w-full rounded-xl border border-border bg-bg-secondary px-3.5 py-2.5 font-mono text-sm text-text"
+                      />
+                    </div>
+                  </div>
+
+                  <label className="flex items-start gap-3 rounded-xl border border-border bg-bg-secondary/70 p-3.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeDatabase}
+                      onChange={(event) => setIncludeDatabase(event.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-border text-primary"
+                    />
+                    <div>
+                      <span className="block text-xs font-semibold text-text">
+                        Provision private RDS PostgreSQL (db.t3.micro)
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-text-secondary">
+                        Injects <code>DB_HOST</code>, <code>DB_PORT</code>, <code>DB_NAME</code>, <code>DB_USER</code>, and Secrets Manager <code>DB_PASSWORD</code> into ECS tasks. Disable for stateless APIs.
+                      </span>
+                    </div>
+                  </label>
+
                   <div>
                     <h3 className="text-sm font-bold text-text">Compute and sizing</h3>
                     <p className="mt-1 text-[11px] text-text-secondary">
@@ -665,7 +845,7 @@ export const CreateServicePage: React.FC = () => {
                 disabled={!isValidName}
                 className="inline-flex items-center gap-2 px-6 py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white text-xs font-semibold rounded-xl shadow-md transition-all cursor-pointer"
               >
-                <span>Review & Confirm</span>
+                <span>Continue to Repository</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -734,8 +914,11 @@ export const CreateServicePage: React.FC = () => {
                   min={1}
                   max={8760}
                   step={1}
-                  value={expectedDurationHours}
-                  onChange={(event) => setExpectedDurationHours(Number(event.target.value))}
+                  value={Number.isFinite(expectedDurationHours) ? expectedDurationHours : ''}
+                  onChange={(event) => {
+                    const parsed = Number(event.target.value);
+                    setExpectedDurationHours(Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 1);
+                  }}
                   aria-invalid={!isValidDuration}
                   className="w-full rounded-xl border border-border bg-bg-secondary px-3.5 py-2.5 font-mono text-sm text-text"
                 />
@@ -811,7 +994,7 @@ export const CreateServicePage: React.FC = () => {
                   <span className="text-[11px] text-text-muted block mb-1">Expected lifetime</span>
                   <span className="text-sm font-semibold text-text">{expectedDurationHours} hours</span>
                 </div>
-                {selectedTemplate?.templateType !== 'static-frontend' && (
+                {selectedMeta.isApi ? (
                   <>
                     <div className="p-3.5 rounded-xl bg-bg-secondary border border-border/60">
                       <span className="text-[11px] text-text-muted block mb-1">Compute platform</span>
@@ -820,6 +1003,25 @@ export const CreateServicePage: React.FC = () => {
                     <div className="p-3.5 rounded-xl bg-bg-secondary border border-border/60">
                       <span className="text-[11px] text-text-muted block mb-1">Requested task size</span>
                       <span className="text-sm font-semibold text-text">{requestedVcpu} vCPU · {requestedMemoryGiB} GiB RAM</span>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-bg-secondary border border-border/60">
+                      <span className="text-[11px] text-text-muted block mb-1">Container port &amp; health</span>
+                      <span className="text-sm font-mono font-semibold text-text">:{containerPort} · {healthCheckPath}</span>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-bg-secondary border border-border/60">
+                      <span className="text-[11px] text-text-muted block mb-1">Database tier</span>
+                      <span className="text-sm font-semibold text-text">{includeDatabase ? 'RDS PostgreSQL (db.t3.micro)' : 'Stateless (No RDS)'}</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="p-3.5 rounded-xl bg-bg-secondary border border-border/60">
+                      <span className="text-[11px] text-text-muted block mb-1">Build command</span>
+                      <span className="text-sm font-mono font-semibold text-text">{buildCommand}</span>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-bg-secondary border border-border/60">
+                      <span className="text-[11px] text-text-muted block mb-1">Publish directory</span>
+                      <span className="text-sm font-mono font-semibold text-text">{outputDirectory}/</span>
                     </div>
                   </>
                 )}
@@ -897,11 +1099,16 @@ export const CreateServicePage: React.FC = () => {
                   <div className="rounded-xl border border-border bg-surface p-4"><span className="text-[11px] text-text-muted">Service</span><p className="mt-1 font-mono text-sm font-bold text-text">{serviceName}</p></div>
                   <div className="rounded-xl border border-border bg-surface p-4"><span className="text-[11px] text-text-muted">Selected template</span><p className="mt-1 text-sm font-bold text-text">{selectedTemplate?.name}</p></div>
                   <div className="rounded-xl border border-border bg-surface p-4"><span className="text-[11px] text-text-muted">AWS region</span><p className="mt-1 font-mono text-sm font-bold text-text">{region}</p></div>
-                  {selectedTemplate?.templateType !== 'static-frontend' && (
+                  {selectedMeta.isApi ? (
                     <>
                       <div className="rounded-xl border border-border bg-surface p-4"><span className="text-[11px] text-text-muted">Compute</span><p className="mt-1 text-sm font-bold text-text">{computeMode === 'ec2' ? `EC2 · ${ec2InstanceType}` : 'AWS Fargate'}</p></div>
                       <div className="rounded-xl border border-border bg-surface p-4"><span className="text-[11px] text-text-muted">Requested capacity</span><p className="mt-1 text-sm font-bold text-text">{requestedVcpu} vCPU · {requestedMemoryGiB} GiB</p></div>
-                      <div className="rounded-xl border border-border bg-surface p-4"><span className="text-[11px] text-text-muted">Workload profile</span><p className="mt-1 text-sm font-bold capitalize text-text">{workloadProfile}</p></div>
+                      <div className="rounded-xl border border-border bg-surface p-4"><span className="text-[11px] text-text-muted">Database &amp; health</span><p className="mt-1 text-sm font-bold text-text">{includeDatabase ? 'RDS PostgreSQL' : 'Stateless'} · :{containerPort}{healthCheckPath}</p></div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="rounded-xl border border-border bg-surface p-4"><span className="text-[11px] text-text-muted">Hosting stack</span><p className="mt-1 text-sm font-bold text-text">S3 + CloudFront CDN</p></div>
+                      <div className="rounded-xl border border-border bg-surface p-4"><span className="text-[11px] text-text-muted">Build &amp; publish</span><p className="mt-1 font-mono text-sm font-bold text-text">{buildCommand} → {outputDirectory}/</p></div>
                     </>
                   )}
                 </div>

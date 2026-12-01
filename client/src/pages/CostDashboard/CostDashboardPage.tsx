@@ -336,12 +336,18 @@ export const CostDashboardPage: React.FC = () => {
                 key: 'serviceName',
                 header: 'Service',
                 sortable: true,
-                render: (row) => (
-                  <div className="flex items-center gap-2.5">
-                    <Server className="h-4 w-4 text-primary" />
-                    <span className="font-medium text-text">{(row as Extract<CostTableRow, { serviceName: string }>).serviceName}</span>
-                  </div>
-                ),
+                render: (row) => {
+                  const serviceRow = row as Extract<CostTableRow, { serviceName: string }>;
+                  return (
+                    <Link
+                      to={`/services/${serviceRow.serviceId}/costs`}
+                      className="flex items-center gap-2.5 font-medium text-text hover:text-primary transition-colors"
+                    >
+                      <Server className="h-4 w-4 text-primary" />
+                      <span>{serviceRow.serviceName}</span>
+                    </Link>
+                  );
+                },
               },
               {
                 key: 'totalUsd',

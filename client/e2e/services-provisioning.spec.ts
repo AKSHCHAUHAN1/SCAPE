@@ -2,28 +2,29 @@ import { test, expect } from '@playwright/test';
 
 test.describe('End-to-End: Services and Platform Navigation', () => {
   test.beforeEach(async ({ page }) => {
-    // Mock authenticated user state in localStorage or store
     await page.addInitScript(() => {
-      window.localStorage.setItem(
-        'auth-storage',
-        JSON.stringify({
-          state: {
-            accessToken: 'mock-e2e-token',
-            user: {
-              id: 'e2e-user',
-              email: 'e2e@scape.dev',
-              role: 'developer',
-              teamId: 'team-e2e',
-            },
-            isAuthenticated: true,
-          },
-        }),
-      );
+      window.localStorage.setItem('scape_authenticated', '1');
     });
-  });
 
-  test('authenticated user can navigate between Dashboard, Catalog, and Cost views', async ({ page }) => {
-    // Intercept health metrics API to avoid backend requirement during client test
+    await page.route('**/auth/refresh', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ accessToken: 'mock-e2e-token' }),
+      });
+    });
+
+    await page.route('**/users/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'e2e-user',
+          email: 'e2e@scape.dev',
+        }),
+      });
+    });
+
     await page.route('**/health/metrics', async (route) => {
       await route.fulfill({
         status: 200,
@@ -34,14 +35,14 @@ test.describe('End-to-End: Services and Platform Navigation', () => {
           uptimeFormatted: '1h 0m',
           timestamp: new Date().toISOString(),
           platform: {
-            services: { total: 4, active: 4, pending: 0, failed: 0 },
-            deployments: { total: 10, activeJobs: 0, successRate: 100, recentDeployments: [] },
-            cost: { totalSpendUsd: 250.0 },
+            services: { total: 1, active: 1, pending: 0, failed: 0 },
+            deployments: { total: 2, activeJobs: 0, successRate: 100, recentDeployments: [] },
+            cost: { totalSpendUsd: 12.5 },
             infrastructure: {
               database: 'healthy',
               api: 'healthy',
-              provisioningQueue: 'healthy',
-              costSync: 'healthy',
+              provisioningQueue: 'operational',
+              costSync: 'scheduled',
             },
           },
         }),
@@ -53,11 +54,14 @@ test.describe('End-to-End: Services and Platform Navigation', () => {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          totalUsd: 250.0,
-          monthlyCostUsd: 120.0,
-          currency: 'USD',
-          byService: [],
-          monthlyTrend: [],
+          hasAwsData: true,
+          totalCostUsd: 12.5,
+          monthlyCostUsd: 12.5,
+          servicesCount: 1,
+          servicesCosts: [
+            { serviceId: 'svc-1', serviceName: 'orders-api', totalUsd: 12.5 },
+          ],
+          monthlyTrend: [{ month: '2026-12', amountUsd: 12.5 }],
         }),
       });
     });
@@ -66,20 +70,71 @@ test.describe('End-to-End: Services and Platform Navigation', () => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify([]),
+        body: JSON.stringify([
+          {
+            id: 'svc-1',
+            name: 'orders-api',
+            ownerId: 'e2e-user',
+            templateId: 'tpl-1',
+            templateName: 'Node.js API',
+            status: 'active',
+            region: 'ap-south-1',
+            environment: 'development',
+            repositoryUrl: 'https://github.com/acme/orders-api',
+            serviceEndpoint: null,
+            computeMode: 'fargate',
+            requestedVcpu: 0.5,
+            requestedMemoryGiB: 1,
+            expectedDurationHours: 24,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+        ]),
       });
     });
 
+    await page.route('**/templates', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          {
+            id: 'tpl-1',
+            name: 'Node.js API',
+            description: 'Node.js API service',
+            cloudProvider: 'aws',
+            resourceTypes: ['ECS', 'RDS'],
+            templateType: 'nodejs-api',
+            isActive: true,
+            createdAt: new Date().toISOString(),
+          },
+        ]),
+      });
+    });
+
+    await page.route('**/audit-logs**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([]),
+      });
+    });
+  });
+
+  test('authenticated user can navigate between Dashboard, Catalog, Cost, and Account views', async ({ page }) => {
     await page.goto('/dashboard');
     await expect(page.getByText('Platform Dashboard')).toBeVisible();
     await expect(page.getByText('All systems operational')).toBeVisible();
 
-    // Click Service Catalog in sidebar
     await page.getByRole('link', { name: 'Service Catalog' }).click();
     await expect(page).toHaveURL(/.*\/services/);
+    await expect(page.getByText('orders-api')).toBeVisible();
 
-    // Click Cost Dashboard in sidebar
     await page.getByRole('link', { name: 'Cost Dashboard' }).click();
     await expect(page).toHaveURL(/.*\/costs/);
+
+    await page.getByRole('link', { name: 'Account' }).click();
+    await expect(page).toHaveURL(/.*\/profile/);
+    await expect(page.getByText('Recent account activity')).toBeVisible();
   });
 });

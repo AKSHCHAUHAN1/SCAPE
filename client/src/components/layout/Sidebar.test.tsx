@@ -25,6 +25,7 @@ describe('Sidebar Component', () => {
     expect(screen.getByText('Service Catalog')).toBeInTheDocument();
     expect(screen.getByText('Create Service')).toBeInTheDocument();
     expect(screen.getByText('Cost Dashboard')).toBeInTheDocument();
+    expect(screen.getByText('History')).toBeInTheDocument();
     expect(screen.getByText('Account')).toBeInTheDocument();
     expect(screen.queryByText('Audit Logs')).not.toBeInTheDocument();
   });

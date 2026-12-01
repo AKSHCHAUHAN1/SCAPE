@@ -16,6 +16,7 @@ interface ServiceRow {
   team_id?: string | null;
   template_id: string;
   template_name?: string | null;
+  template_type?: string | null;
   status: string;
   region: string;
   environment: string;
@@ -26,6 +27,11 @@ interface ServiceRow {
   requested_vcpu: number;
   requested_memory_gib: number;
   workload_profile: 'bursty' | 'balanced' | 'compute' | 'memory';
+  include_database?: boolean;
+  container_port?: number;
+  health_check_path?: string;
+  build_command?: string | null;
+  output_directory?: string | null;
   expected_duration_hours: number;
   infrastructure_started_at: Date | null;
   infrastructure_decommissioned_at: Date | null;
@@ -53,6 +59,7 @@ function formatService(s: ServiceRow) {
     ownerId: s.owner_id,
     templateId: s.template_id,
     templateName: s.template_name ?? null,
+    templateType: s.template_type ?? null,
     status: s.status,
     region: s.region,
     environment: s.environment,
@@ -63,11 +70,45 @@ function formatService(s: ServiceRow) {
     requestedVcpu: Number(s.requested_vcpu ?? 0.5),
     requestedMemoryGiB: Number(s.requested_memory_gib ?? 1),
     workloadProfile: s.workload_profile ?? 'bursty',
+    includeDatabase: s.include_database ?? (s.template_type === 'static-frontend' ? false : true),
+    containerPort: Number(s.container_port ?? 3000),
+    healthCheckPath: s.health_check_path ?? (s.template_type === 'static-frontend' ? '/' : '/health'),
+    buildCommand: s.build_command ?? null,
+    outputDirectory: s.output_directory ?? null,
     expectedDurationHours: Number(s.expected_duration_hours ?? 24),
     infrastructureStartedAt: s.infrastructure_started_at,
     infrastructureDecommissionedAt: s.infrastructure_decommissioned_at,
     createdAt: s.created_at,
     updatedAt: s.updated_at,
+  };
+}
+
+function resolveTemplateDefaults(templateType: string, input: CreateServiceInput) {
+  if (templateType === 'static-frontend') {
+    return {
+      computeMode: 'fargate' as const,
+      ec2InstanceType: null,
+      includeDatabase: false,
+      containerPort: 3000,
+      healthCheckPath: '/',
+      buildCommand: input.buildCommand || 'npm run build',
+      outputDirectory: input.outputDirectory || 'dist',
+    };
+  }
+  const defaultDb = templateType !== 'container-api';
+  const defaultBuildCommand = templateType === 'python-api'
+    ? 'pytest'
+    : templateType === 'container-api'
+      ? 'docker build .'
+      : 'npm test';
+  return {
+    computeMode: input.computeMode ?? 'fargate',
+    ec2InstanceType: input.computeMode === 'ec2' ? (input.ec2InstanceType ?? null) : null,
+    includeDatabase: input.includeDatabase ?? defaultDb,
+    containerPort: input.containerPort ?? 3000,
+    healthCheckPath: input.healthCheckPath || '/health',
+    buildCommand: input.buildCommand || defaultBuildCommand,
+    outputDirectory: null,
   };
 }
 
@@ -88,7 +129,7 @@ export async function createService(
   const workloadProfile = input.workloadProfile ?? 'bursty';
   const environment = input.environment ?? 'development';
 
-  const repository = await new GitHubIntegrator().getRepositoryMetadata(input.repositoryUrl);
+  const repository = await resolveVerifiedRepository(input.repositoryUrl);
 
   // Verify template exists
   const template = await query(
@@ -98,6 +139,9 @@ export async function createService(
   if (!template.rowCount || template.rowCount === 0) {
     throw new AppError(404, 'TEMPLATE_NOT_FOUND', 'Service template not found or inactive');
   }
+
+  const templateType = String(template.rows[0].template_type || 'nodejs-api');
+  const templateDefaults = resolveTemplateDefaults(templateType, input);
 
   // Check duplicate service name for this account.
   const existing = await query<{ id: string; status: string }>(
@@ -117,8 +161,9 @@ export async function createService(
     `INSERT INTO services
        (name, owner_id, team_id, template_id, status, region, environment,
         compute_mode, ec2_instance_type, requested_vcpu, requested_memory_gib, workload_profile,
-          repository_url, expected_duration_hours)
-       VALUES ($1, $2, NULL, $3, 'pending', $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        repository_url, expected_duration_hours, include_database, container_port, health_check_path,
+        build_command, output_directory)
+       VALUES ($1, $2, NULL, $3, 'pending', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
      RETURNING *`,
     [
       input.name,
@@ -126,13 +171,18 @@ export async function createService(
       input.templateId,
       input.region,
       environment,
-      computeMode,
-      input.ec2InstanceType ?? null,
+      templateDefaults.computeMode,
+      templateDefaults.ec2InstanceType,
       requestedVcpu,
       requestedMemoryGiB,
       workloadProfile,
       repository.htmlUrl,
       input.expectedDurationHours,
+      templateDefaults.includeDatabase,
+      templateDefaults.containerPort,
+      templateDefaults.healthCheckPath,
+      templateDefaults.buildCommand,
+      templateDefaults.outputDirectory,
     ],
   );
   const service = serviceResult.rows[0];
@@ -147,25 +197,43 @@ export async function createService(
   const job = jobResult.rows[0];
 
   // Enqueue the provisioning job to BullMQ
-  await provisioningQueue.add('provision', {
-    jobId: job.id,
-    serviceId: service.id,
-    serviceName: service.name,
-    templateId: input.templateId,
-    templateType: template.rows[0].template_type,
-    terraformModulePath: template.rows[0].terraform_module_path,
-    repositoryUrl: repository.htmlUrl,
-    region: input.region,
-    environment: input.environment,
-    computeMode,
-    ec2InstanceType: input.ec2InstanceType,
-    requestedVcpu,
-    requestedMemoryGiB,
-    workloadProfile,
-    expectedDurationHours: input.expectedDurationHours,
-    ownerId: userId,
-    triggeredBy: userId,
-  }, { jobId: job.id });
+  try {
+    await provisioningQueue.add('provision', {
+      jobId: job.id,
+      serviceId: service.id,
+      serviceName: service.name,
+      templateId: input.templateId,
+      templateType,
+      terraformModulePath: template.rows[0].terraform_module_path,
+      repositoryUrl: repository.htmlUrl,
+      region: input.region,
+      environment: input.environment,
+      computeMode: templateDefaults.computeMode,
+      ec2InstanceType: templateDefaults.ec2InstanceType ?? undefined,
+      requestedVcpu,
+      requestedMemoryGiB,
+      workloadProfile,
+      includeDatabase: templateDefaults.includeDatabase,
+      containerPort: templateDefaults.containerPort,
+      healthCheckPath: templateDefaults.healthCheckPath,
+      buildCommand: templateDefaults.buildCommand,
+      outputDirectory: templateDefaults.outputDirectory,
+      expectedDurationHours: input.expectedDurationHours,
+      ownerId: userId,
+      triggeredBy: userId,
+    }, { jobId: job.id });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to enqueue provisioning job';
+    await query(
+      `UPDATE provisioning_jobs SET status = 'failed', error_message = $2, completed_at = NOW() WHERE id = $1`,
+      [job.id, message],
+    );
+    await query(
+      `UPDATE services SET status = 'failed', updated_at = NOW() WHERE id = $1`,
+      [service.id],
+    );
+    throw err;
+  }
 
   // Audit log
   await logAction({
@@ -203,7 +271,7 @@ export async function createService(
  */
 export async function getAllServices(ownerId: string) {
   const result = await query<ServiceRow>(
-    `SELECT s.*, st.name AS template_name
+    `SELECT s.*, st.name AS template_name, st.template_type AS template_type
      FROM services s
      LEFT JOIN service_templates st ON st.id = s.template_id
      WHERE s.owner_id = $1
@@ -213,10 +281,9 @@ export async function getAllServices(ownerId: string) {
   return result.rows.map(formatService);
 }
 
-export async function validateGitHubRepository(repositoryUrl: string) {
-  let repository;
+async function resolveVerifiedRepository(repositoryUrl: string) {
   try {
-    repository = await new GitHubIntegrator().getRepositoryMetadata(repositoryUrl);
+    return await new GitHubIntegrator().getRepositoryMetadata(repositoryUrl);
   } catch (error) {
     const status = error && typeof error === 'object' && 'status' in error
       ? error.status
@@ -237,6 +304,10 @@ export async function validateGitHubRepository(repositoryUrl: string) {
     }
     throw error;
   }
+}
+
+export async function validateGitHubRepository(repositoryUrl: string) {
+  const repository = await resolveVerifiedRepository(repositoryUrl);
 
   return {
     htmlUrl: repository.htmlUrl,
@@ -249,7 +320,7 @@ export async function validateGitHubRepository(repositoryUrl: string) {
  */
 export async function getServiceById(serviceId: string, ownerId: string) {
   const result = await query<ServiceRow>(
-    `SELECT s.*, st.name AS template_name
+    `SELECT s.*, st.name AS template_name, st.template_type AS template_type
      FROM services s
      LEFT JOIN service_templates st ON st.id = s.template_id
      WHERE s.id = $1 AND s.owner_id = $2`,
@@ -285,8 +356,10 @@ export async function getServiceHealth(serviceId: string, ownerId: string) {
     return { status: 'unknown' as const, checkedAt, latencyMs: null, statusCode: null };
   }
 
-  const isStatic = service.templateName?.toLowerCase().includes('static') ?? false;
-  target.pathname = isStatic ? '/' : '/health';
+  const isStatic =
+    service.templateType === 'static-frontend'
+    || (service.templateName?.toLowerCase().includes('static') ?? false);
+  target.pathname = isStatic ? '/' : (service.healthCheckPath || '/health');
   target.search = '';
   target.hash = '';
 

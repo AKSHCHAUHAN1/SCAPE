@@ -5,6 +5,7 @@ import {
   BarChart3,
   Boxes,
   CircleHelp,
+  History,
   LayoutDashboard,
   Plus,
   UserRound,
@@ -45,6 +46,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileNavOpen = false, onNavig
       label: 'Cost Dashboard',
       icon: BarChart3,
       isActiveMatch: (path: string) => path === '/costs' || path.endsWith('/costs'),
+    },
+    {
+      to: '/history',
+      label: 'History',
+      icon: History,
+      isActiveMatch: (path: string) => path === '/history',
     },
     {
       to: '/profile',

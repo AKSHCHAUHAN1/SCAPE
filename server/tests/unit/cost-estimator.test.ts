@@ -95,6 +95,70 @@ describe('estimateServiceCost()', () => {
     expect(result.message).toMatch(/storage, requests, and data transfer/i);
   });
 
+  it('supports python-api with RDS and container-api without RDS by default', async () => {
+    const makeProduct = (attributes: Record<string, string>, price: string, description: string) => JSON.stringify({
+      product: { attributes },
+      terms: {
+        OnDemand: {
+          term: {
+            priceDimensions: {
+              rate: { unit: 'Hrs', description, beginRange: '0', pricePerUnit: { USD: price } },
+            },
+          },
+        },
+      },
+    });
+    pricingSend.mockImplementation((command: { ServiceCode: string }) => {
+      if (command.ServiceCode === 'AmazonECS') {
+        return Promise.resolve({
+          PriceList: [
+            makeProduct({ regionCode: 'ap-south-1', usagetype: 'APS1-Fargate-vCPU-Hours:perCPU' }, '0.10', 'Fargate vCPU Hours'),
+            makeProduct({ regionCode: 'ap-south-1', usagetype: 'APS1-Fargate-GB-Hours' }, '0.01', 'Fargate memory GB Hours'),
+          ],
+        });
+      }
+      if (command.ServiceCode === 'AmazonRDS') {
+        return Promise.resolve({
+          PriceList: [makeProduct({
+            regionCode: 'ap-south-1',
+            instanceType: 'db.t3.micro',
+            databaseEngine: 'PostgreSQL',
+            deploymentOption: 'Single-AZ',
+          }, '0.05', 'RDS instance hours')],
+        });
+      }
+      return Promise.resolve({
+        PriceList: [makeProduct({
+          regionCode: 'ap-south-1',
+          productFamily: 'Load Balancer',
+          loadBalancerType: 'Application',
+        }, '0.02', 'Application Load Balancer hours')],
+      });
+    });
+
+    const pythonResult = await estimateServiceCost({
+      region: 'ap-south-1',
+      modulePath: 'terraform/modules/python-api',
+      computeMode: 'fargate',
+      requestedVcpu: 0.5,
+      requestedMemoryGiB: 1,
+      expectedDurationHours: 10,
+    });
+    expect(pythonResult.hourlyEstimateUsd).toBe(0.13);
+    expect(pythonResult.includedResources).toContain('One db.t3.micro PostgreSQL RDS instance');
+
+    const containerResult = await estimateServiceCost({
+      region: 'ap-south-1',
+      modulePath: 'terraform/modules/container-api',
+      computeMode: 'fargate',
+      requestedVcpu: 0.5,
+      requestedMemoryGiB: 1,
+      expectedDurationHours: 10,
+    });
+    expect(containerResult.hourlyEstimateUsd).toBe(0.08);
+    expect(containerResult.includedResources).not.toContain('One db.t3.micro PostgreSQL RDS instance');
+  });
+
   it('rejects unsupported infrastructure modules instead of returning a zero estimate', async () => {
     await expect(estimateServiceCost({
       region: 'ap-south-1',

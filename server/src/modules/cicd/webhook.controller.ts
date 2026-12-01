@@ -274,12 +274,13 @@ async function handlePushEvent(
   // Only log push events for audit — deployment tracking is handled by workflow_run
   const branch = ref?.replace('refs/heads/', '') || 'unknown';
 
-  // Find matching service
+  // Find matching service strictly by repository URL
+  const repositoryUrl = repository.html_url || `https://github.com/${repository.full_name}`;
   const serviceRes = await query(
     `SELECT id, owner_id FROM services
-     WHERE repository_url ILIKE $1 OR repository_url ILIKE $2
+     WHERE LOWER(repository_url) = LOWER($1) OR LOWER(repository_url) = LOWER($2)
      LIMIT 1`,
-    [`%${repository.full_name}%`, `%${repository.name}%`],
+    [repositoryUrl, `${repositoryUrl}.git`],
   );
 
   if (serviceRes.rowCount && serviceRes.rowCount > 0) {

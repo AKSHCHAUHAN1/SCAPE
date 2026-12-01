@@ -43,6 +43,11 @@ export const createServiceSchema = z.object({
   requestedVcpu: z.number().min(0.25).max(192).default(0.5),
   requestedMemoryGiB: z.number().min(0.5).max(1536).default(1),
   workloadProfile: z.enum(['bursty', 'balanced', 'compute', 'memory']).default('bursty'),
+  includeDatabase: z.boolean().optional(),
+  containerPort: z.number().int().min(1).max(65535).optional(),
+  healthCheckPath: z.string().trim().min(1).max(255).regex(/^\//, 'Health check path must start with /').optional(),
+  buildCommand: z.string().trim().min(1).max(255).optional(),
+  outputDirectory: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9._/-]+$/, 'Enter a valid relative output directory').optional(),
 }).superRefine((input, ctx) => {
   if (input.computeMode === 'ec2' && !input.ec2InstanceType) {
     ctx.addIssue({

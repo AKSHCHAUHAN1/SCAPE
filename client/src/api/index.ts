@@ -72,6 +72,7 @@ import { useAuthStore } from '@/store/authStore';
 
 export default apiClient;
 export { authApi } from './auth.js';
+export { auditApi } from './audit.js';
 export { servicesApi } from './services.js';
 export { templatesApi } from './templates.js';
 export { deploymentsApi } from './deployments.js';

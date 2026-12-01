@@ -7,6 +7,7 @@ import { DataTable } from '../../components/data-display/DataTable.js';
 import { useServices, useDeleteService } from '../../hooks/useServices.js';
 import { useCostSummary } from '../../hooks/useCosts.js';
 import { getApiErrorMessage } from '../../utils/index.js';
+import { getTemplateMeta } from '../../utils/templateMeta.js';
 import type { Service } from '../../types/index.js';
 import {
   Boxes,
@@ -106,7 +107,7 @@ export const ServicesPage: React.FC = () => {
               <Layers className="w-4 h-4 text-text-secondary" />
             </div>
             <p className="text-2xl font-extrabold text-text mt-2">{metrics?.total ?? '—'}</p>
-            <span className="text-[11px] text-text-muted">Provisioned under team</span>
+            <span className="text-[11px] text-text-muted">In your personal workspace</span>
           </div>
 
           <div className="p-4 rounded-2xl bg-surface border border-border shadow-md shadow-black/10">
@@ -254,7 +255,9 @@ export const ServicesPage: React.FC = () => {
             ) : viewMode === 'grid' ? (
               /* Grid View */
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {filteredServices.map((service) => (
+                {filteredServices.map((service) => {
+                  const meta = getTemplateMeta(service.templateType, service.templateName);
+                  return (
                   <div
                     key={service.id}
                     className="group bg-surface hover:bg-surface/90 border border-border hover:border-primary/40 rounded-2xl p-5 shadow-lg shadow-black/10 transition-all duration-200 flex flex-col justify-between relative overflow-hidden"
@@ -284,6 +287,27 @@ export const ServicesPage: React.FC = () => {
                           <span>Template</span>
                           <span className="text-text font-medium">{service.templateName || 'Cloud service'}</span>
                         </div>
+                        {meta.isApi ? (
+                          <>
+                            <div className="flex items-center justify-between text-text-muted">
+                              <span>Compute</span>
+                              <span className="text-text font-medium">
+                                {service.computeMode === 'ec2' ? `EC2 · ${service.ec2InstanceType ?? 'custom'}` : 'AWS Fargate'}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between text-text-muted">
+                              <span>Database</span>
+                              <span className="text-text font-medium">
+                                {service.includeDatabase ? 'RDS PostgreSQL' : 'Stateless'}
+                              </span>
+                            </div>
+                          </>
+                        ) : (
+                          <div className="flex items-center justify-between text-text-muted">
+                            <span>Hosting</span>
+                            <span className="text-text font-medium">S3 + CloudFront ({service.outputDirectory || 'dist'}/)</span>
+                          </div>
+                        )}
                         <div className="flex items-center justify-between text-text-muted">
                           <span>Created</span>
                           <span>{new Date(service.createdAt).toLocaleDateString()}</span>
@@ -311,7 +335,7 @@ export const ServicesPage: React.FC = () => {
                         to={`/services/${service.id}`}
                         className="inline-flex items-center gap-1.5 text-primary hover:text-primary-hover font-semibold py-1.5 transition-colors"
                       >
-                        <span>Details & Logs</span>
+                        <span>Details &amp; Logs</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </Link>
 
@@ -338,7 +362,8 @@ export const ServicesPage: React.FC = () => {
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               /* Table View */

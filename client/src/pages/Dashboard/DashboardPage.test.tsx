@@ -224,4 +224,104 @@ describe('DashboardPage Component', () => {
     expect(screen.getAllByText('payment-gateway').length).toBeGreaterThan(0);
     expect(screen.getByText('a1b2c3d')).toBeInTheDocument();
   });
+
+  it('excludes decommissioned services and their deployments from dashboard feeds', () => {
+    vi.mocked(healthHooks.usePlatformMetrics).mockReturnValue({
+      data: {
+        status: 'healthy',
+        uptimeMs: 10000,
+        uptimeFormatted: '10s',
+        timestamp: new Date().toISOString(),
+        platform: {
+          services: { total: 1, active: 1, pending: 0, failed: 0 },
+          deployments: {
+            total: 1,
+            activeJobs: 0,
+            successRate: 100,
+            recentDeployments: [
+              {
+                id: 'dep-live',
+                serviceId: 'srv-live',
+                status: 'succeeded',
+                branch: 'main',
+                commitSha: '111aaaa',
+                serviceName: 'live-api',
+                startedAt: null,
+                completedAt: null,
+                durationMs: null,
+              },
+              {
+                id: 'dep-old',
+                serviceId: 'srv-old',
+                status: 'failed',
+                branch: 'main',
+                commitSha: '222bbbb',
+                serviceName: 'demo4',
+                startedAt: null,
+                completedAt: null,
+                durationMs: null,
+              },
+            ],
+          },
+          cost: { totalSpendUsd: 12.5 },
+          infrastructure: {
+            database: 'healthy',
+            api: 'healthy',
+            provisioningQueue: 'operational',
+            costSync: 'scheduled',
+          },
+        },
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+      dataUpdatedAt: Date.now(),
+    } as any);
+
+    vi.mocked(costHooks.useCostSummary).mockReturnValue({
+      data: {
+        hasAwsData: true,
+        totalCostUsd: 25.0,
+        monthlyCostUsd: 25.0,
+        servicesCount: 2,
+        servicesCosts: [
+          { serviceId: 'srv-live', serviceName: 'live-api', totalUsd: 12.5 },
+          { serviceId: 'srv-old', serviceName: 'demo4', totalUsd: 12.5 },
+        ],
+        monthlyTrend: [],
+      },
+      isLoading: false,
+      isError: false,
+    } as any);
+
+    vi.mocked(servicesHooks.useServices).mockReturnValue({
+      data: [
+        {
+          id: 'srv-live',
+          name: 'live-api',
+          status: 'active',
+          region: 'ap-south-1',
+          environment: 'development',
+        },
+        {
+          id: 'srv-old',
+          name: 'demo4',
+          status: 'decommissioned',
+          region: 'us-east-2',
+          environment: 'development',
+        },
+      ],
+      isLoading: false,
+    } as any);
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getAllByText('live-api').length).toBeGreaterThan(0);
+    expect(screen.queryByText('demo4')).not.toBeInTheDocument();
+    expect(screen.getByText('Archived history (1)')).toBeInTheDocument();
+  });
 });

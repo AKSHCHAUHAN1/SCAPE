@@ -47,4 +47,12 @@ export const authApi = {
     const { data } = await apiClient.get<User>('/users/me');
     return data;
   },
+
+  /**
+   * Update currently authenticated user profile.
+   */
+  async updateMe(payload: { email: string }): Promise<User> {
+    const { data } = await apiClient.patch<User>('/users/me', payload);
+    return data;
+  },
 };
