@@ -141,7 +141,7 @@ export const CostDashboardPage: React.FC = () => {
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             {isPerService && (
-              <label className="flex h-10 items-center gap-2 rounded-xl border border-border bg-white px-3 text-xs text-text-secondary shadow-sm">
+              <label className="flex h-10 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-xs text-text-secondary shadow-sm">
                 <Filter className="h-3.5 w-3.5 text-text-muted" />
                 <span className="sr-only">Filter costs by month</span>
                 <input
@@ -186,7 +186,7 @@ export const CostDashboardPage: React.FC = () => {
         )}
 
         {isPerService && serviceCost && (
-          <section className="grid gap-3 rounded-2xl border border-border bg-white p-4 shadow-sm sm:grid-cols-2 sm:p-5" aria-label="Service runtime and actual spend">
+          <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:grid-cols-2 sm:p-5" aria-label="Service runtime and actual spend">
             <div>
               <p className="text-xs font-medium text-text-secondary">Planned duration</p>
               <p className="mt-1 text-lg font-bold text-text">{serviceCost.expectedDurationHours} hours</p>
@@ -387,7 +387,7 @@ function MetricCard({
       ? `${value > 0 ? '+' : value < 0 ? '−' : ''}$${Math.abs(value).toFixed(2)}`
       : `$${value.toFixed(2)}`;
   return (
-    <div className="rounded-2xl border border-border bg-white p-4 shadow-sm sm:p-5">
+    <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-medium text-text-secondary">{label}</p>
         <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-bg-secondary text-primary">{icon}</span>

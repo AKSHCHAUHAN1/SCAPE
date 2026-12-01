@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { hydrateSession, useAuthStore } from './store/authStore.js';
+import { hydrateTheme } from './store/themeStore.js';
 
 const LoginPage = lazy(() => import('./pages/Login/index.js'));
 const DashboardPage = lazy(() => import('./pages/Dashboard/index.js').then((module) => ({ default: module.DashboardPage })));
@@ -9,7 +10,7 @@ const CreateServicePage = lazy(() => import('./pages/CreateService/index.js'));
 const ServiceDetailPage = lazy(() => import('./pages/ServiceDetail/index.js'));
 const CostDashboardPage = lazy(() => import('./pages/CostDashboard/index.js'));
 const HistoryPage = lazy(() => import('./pages/History/index.js'));
-const ProfilePage = lazy(() => import('./pages/Profile/index.js'));
+const SettingsPage = lazy(() => import('./pages/Settings/index.js'));
 
 function RouteLoading() {
   return (
@@ -34,6 +35,7 @@ function AuthIndexRedirect() {
 
 function App() {
   useEffect(() => {
+    hydrateTheme();
     void hydrateSession();
   }, []);
 
@@ -49,7 +51,8 @@ function App() {
         <Route path="/services/:id/costs" element={<CostDashboardPage />} />
         <Route path="/costs" element={<CostDashboardPage />} />
         <Route path="/history" element={<HistoryPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/profile" element={<Navigate to="/settings" replace />} />
         <Route path="*" element={<AuthIndexRedirect />} />
       </Routes>
     </Suspense>

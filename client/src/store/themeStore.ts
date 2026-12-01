@@ -1,0 +1,115 @@
+import { create } from 'zustand';
+
+export type ThemePreference = 'light' | 'dark' | 'system';
+export type ResolvedTheme = 'light' | 'dark';
+
+const THEME_STORAGE_KEY = 'scape_theme';
+
+function readStoredPreference(): ThemePreference {
+  try {
+    if (typeof window === 'undefined') return 'light';
+    const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (raw === 'light' || raw === 'dark' || raw === 'system') {
+      return raw;
+    }
+    return 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+function writeStoredPreference(preference: ThemePreference): void {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(THEME_STORAGE_KEY, preference);
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
+export function resolveTheme(preference: ThemePreference): ResolvedTheme {
+  if (preference === 'light' || preference === 'dark') {
+    return preference;
+  }
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  return 'light';
+}
+
+export function applyThemeToDocument(resolved: ResolvedTheme, disableTransitions = true): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+
+  if (disableTransitions && typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+    root.classList.add('theme-switching');
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        root.classList.remove('theme-switching');
+      });
+    });
+  }
+
+  root.classList.toggle('dark', resolved === 'dark');
+  root.dataset.theme = resolved;
+  root.style.colorScheme = resolved;
+}
+
+interface ThemeState {
+  preference: ThemePreference;
+  resolvedTheme: ResolvedTheme;
+  setTheme: (preference: ThemePreference) => void;
+  toggleTheme: () => void;
+}
+
+const initialPreference = readStoredPreference();
+const initialResolved = resolveTheme(initialPreference);
+
+export const useThemeStore = create<ThemeState>((set, get) => ({
+  preference: initialPreference,
+  resolvedTheme: initialResolved,
+
+  setTheme: (preference) => {
+    const resolvedTheme = resolveTheme(preference);
+    writeStoredPreference(preference);
+    applyThemeToDocument(resolvedTheme, true);
+    set({ preference, resolvedTheme });
+  },
+
+  toggleTheme: () => {
+    const next: ThemePreference = get().resolvedTheme === 'dark' ? 'light' : 'dark';
+    get().setTheme(next);
+  },
+}));
+
+let mediaListenerAttached = false;
+
+/**
+ * Apply persisted theme and subscribe to OS color-scheme changes when in "system" mode.
+ */
+export function hydrateTheme(): void {
+  const { preference } = useThemeStore.getState();
+  const resolvedTheme = resolveTheme(preference);
+  applyThemeToDocument(resolvedTheme, false);
+  useThemeStore.setState({ resolvedTheme });
+
+  if (
+    !mediaListenerAttached
+    && typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+  ) {
+    mediaListenerAttached = true;
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => {
+      const current = useThemeStore.getState();
+      if (current.preference === 'system') {
+        const nextResolved = resolveTheme('system');
+        applyThemeToDocument(nextResolved, true);
+        useThemeStore.setState({ resolvedTheme: nextResolved });
+      }
+    };
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', onChange);
+    }
+  }
+}

@@ -37,7 +37,7 @@ export const CostChart: React.FC<CostChartProps> = ({
   return (
     <div className={`grid grid-cols-1 lg:grid-cols-3 gap-6 ${className}`}>
       {/* Monthly Trend Area Chart */}
-      <section className="lg:col-span-2 bg-white border border-border rounded-2xl p-5 shadow-sm flex flex-col" aria-label="Monthly cost trend">
+      <section className="lg:col-span-2 bg-surface border border-border rounded-2xl p-5 shadow-sm flex flex-col" aria-label="Monthly cost trend">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h4 className="text-base font-semibold text-text">Monthly Spend Trend</h4>
@@ -64,16 +64,16 @@ export const CostChart: React.FC<CostChartProps> = ({
                 </defs>
                 <XAxis
                   dataKey="month"
-                  stroke="#667085"
+                  stroke="var(--color-chart-axis)"
                   fontSize={12}
                   tickLine={false}
-                  axisLine={{ stroke: '#e3e8f0' }}
+                  axisLine={{ stroke: 'var(--color-chart-grid)' }}
                 />
                 <YAxis
-                  stroke="#667085"
+                  stroke="var(--color-chart-axis)"
                   fontSize={12}
                   tickLine={false}
-                  axisLine={{ stroke: '#e3e8f0' }}
+                  axisLine={{ stroke: 'var(--color-chart-grid)' }}
                   tickFormatter={(val) => `$${val}`}
                 />
                 <Tooltip
@@ -105,7 +105,7 @@ export const CostChart: React.FC<CostChartProps> = ({
       </section>
 
       {/* Exact AWS service-group amounts */}
-      <section className="bg-white border border-border rounded-2xl p-5 shadow-sm flex flex-col" aria-label="Cost by AWS service">
+      <section className="bg-surface border border-border rounded-2xl p-5 shadow-sm flex flex-col" aria-label="Cost by AWS service">
         <div className="mb-4">
           <h4 className="text-base font-semibold text-text">AWS service totals</h4>
           <p className="text-xs text-text-secondary">Exact Cost Explorer service-group amounts</p>

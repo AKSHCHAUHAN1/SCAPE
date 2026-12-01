@@ -8,7 +8,7 @@ import {
   History,
   LayoutDashboard,
   Plus,
-  UserRound,
+  Settings,
   X,
 } from 'lucide-react';
 
@@ -54,10 +54,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileNavOpen = false, onNavig
       isActiveMatch: (path: string) => path === '/history',
     },
     {
-      to: '/profile',
-      label: 'Account',
-      icon: UserRound,
-      isActiveMatch: (path: string) => path === '/profile',
+      to: '/settings',
+      label: 'Settings',
+      icon: Settings,
+      isActiveMatch: (path: string) => path === '/settings' || path === '/profile',
     },
   ];
 
@@ -67,13 +67,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileNavOpen = false, onNavig
         <button
           type="button"
           aria-label="Close navigation menu"
-          className="fixed inset-0 z-40 bg-slate-950/35 md:hidden"
+          className="fixed inset-0 z-40 bg-slate-950/50 md:hidden"
           onClick={onNavigate}
         />
       )}
       <aside
         id="primary-navigation"
-        className={`${mobileNavOpen ? 'fixed inset-y-0 left-0 z-50 flex shadow-2xl' : 'hidden'} w-[min(19rem,85vw)] shrink-0 flex-col border-r border-border bg-white px-4 py-5 md:sticky md:top-[72px] md:flex md:h-[calc(100vh-72px)] md:w-[248px] md:shadow-none`}
+        className={`${mobileNavOpen ? 'fixed inset-y-0 left-0 z-50 flex shadow-2xl' : 'hidden'} w-[min(19rem,85vw)] shrink-0 flex-col border-r border-border bg-surface px-4 py-5 md:sticky md:top-[72px] md:flex md:h-[calc(100vh-72px)] md:w-[248px] md:shadow-none`}
         aria-label="Primary navigation"
       >
         <div className="mb-6 flex items-center justify-between px-2 md:hidden">
@@ -101,9 +101,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileNavOpen = false, onNavig
                 to={item.to}
                 onClick={onNavigate}
                 className={
-                  `group flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition-colors ${
+                  `gpu-interactive group flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] font-medium ${
                     active
-                      ? 'bg-primary/8 text-primary ring-1 ring-inset ring-primary/10'
+                      ? 'bg-primary/10 text-primary ring-1 ring-inset ring-primary/15'
                       : 'text-text-secondary hover:bg-bg-secondary hover:text-text'
                   }`
                 }

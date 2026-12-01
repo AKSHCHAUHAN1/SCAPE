@@ -28,6 +28,9 @@
 
 @layer base {
   :root {
+    --color-chart-axis: #667085;
+    --color-chart-grid: #e3e8f0;
+    --page-glow: rgb(66 92 245 / 5%);
     color-scheme: light;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
@@ -36,17 +39,41 @@
     font-optical-sizing: auto;
   }
 
+  html.dark {
+    --color-primary: #637bff;
+    --color-primary-hover: #7c90ff;
+    --color-primary-light: #1e294a;
+    --color-secondary: #2dd4bf;
+    --color-success: #34d399;
+    --color-warning: #fbbf24;
+    --color-danger: #f87171;
+    --color-info: #60a5fa;
+
+    --color-bg: #0b1120;
+    --color-bg-secondary: #111827;
+    --color-bg-tertiary: #1e293b;
+    --color-surface: #131c2e;
+    --color-border: #243146;
+    --color-text: #f1f5f9;
+    --color-text-secondary: #cbd5e1;
+    --color-text-muted: #94a3b8;
+    --color-chart-axis: #94a3b8;
+    --color-chart-grid: #243146;
+    --page-glow: rgb(99 123 255 / 8%);
+    color-scheme: dark;
+  }
+
   html {
     min-width: 320px;
     min-height: 100%;
     scroll-behavior: smooth;
-    background: #f5f7fb;
+    background: var(--color-bg);
   }
 
   body {
     @apply min-h-screen bg-bg text-text font-sans leading-relaxed;
     margin: 0;
-    background-image: radial-gradient(ellipse at 4% 0%, rgb(66 92 245 / 5%), transparent 32rem);
+    background-image: radial-gradient(ellipse at 4% 0%, var(--page-glow), transparent 32rem);
   }
 
   a {
@@ -73,7 +100,7 @@
   }
 
   ::selection {
-    background: rgb(66 92 245 / 18%);
+    background: rgb(66 92 245 / 22%);
   }
 }
 
@@ -85,20 +112,64 @@
   .page-eyebrow {
     @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted;
   }
+
+  /* 60fps compositor-only transitions and section reveals */
+  .gpu-interactive {
+    transition-property: transform, opacity, background-color, border-color, color;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    backface-visibility: hidden;
+  }
+
+  .gpu-panel {
+    animation: scape-panel-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+    contain: layout style;
+  }
+}
+
+@keyframes scape-panel-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
 }
 
 /* The UI uses pale status backgrounds, so pair status text with AA-friendly ink tones. */
 @layer utilities {
-  .text-emerald-400,
-  .text-emerald-300 { color: #067647; }
-  .text-indigo-400,
-  .text-indigo-300 { color: #4338ca; }
-  .text-rose-400,
-  .text-rose-300 { color: #be123c; }
-  .text-amber-400,
-  .text-amber-300 { color: #a16207; }
-  .text-sky-400 { color: #0369a1; }
-  .text-orange-400 { color: #c2410c; }
+  :root:not(.dark) .text-emerald-400,
+  :root:not(.dark) .text-emerald-300 { color: #067647; }
+  :root:not(.dark) .text-indigo-400,
+  :root:not(.dark) .text-indigo-300 { color: #4338ca; }
+  :root:not(.dark) .text-rose-400,
+  :root:not(.dark) .text-rose-300 { color: #be123c; }
+  :root:not(.dark) .text-amber-400,
+  :root:not(.dark) .text-amber-300 { color: #a16207; }
+  :root:not(.dark) .text-sky-400 { color: #0369a1; }
+  :root:not(.dark) .text-orange-400 { color: #c2410c; }
+
+  html.dark .text-emerald-400,
+  html.dark .text-emerald-300 { color: #34d399; }
+  html.dark .text-indigo-400,
+  html.dark .text-indigo-300 { color: #818cf8; }
+  html.dark .text-rose-400,
+  html.dark .text-rose-300 { color: #fb7185; }
+  html.dark .text-amber-400,
+  html.dark .text-amber-300 { color: #fbbf24; }
+  html.dark .text-sky-400,
+  html.dark .text-sky-700 { color: #38bdf8; }
+  html.dark .text-orange-400,
+  html.dark .text-orange-700 { color: #fb923c; }
 }
 
 @media (prefers-reduced-motion: reduce) {

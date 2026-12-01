@@ -29,12 +29,76 @@ export type DeploymentStatus =
 
 // ---- Entities ----
 
+export interface NotificationPreferences {
+  provisioningAlerts: boolean;
+  deploymentAlerts: boolean;
+  costAlerts: boolean;
+  securityAlerts: boolean;
+}
+
+export interface UserAwsSettings {
+  defaultRegion: string | null;
+  defaultEnvironment: 'development' | 'staging' | 'production';
+  defaultEc2InstanceType: string | null;
+  connected: boolean;
+  controlPlaneRegion: string;
+  costExplorerConnected: boolean;
+  accountIdConfigured: boolean;
+  stateBucket: string;
+}
+
+export interface AccountDeletionStatus {
+  totalServicesCount: number;
+  activeServicesCount: number;
+  canDeleteAccount: boolean;
+}
+
 export interface User {
   id: string;
+  name?: string | null;
   email: string;
   createdAt?: string;
   updatedAt?: string;
   lastLoginAt?: string | null;
+  notifications?: NotificationPreferences;
+  awsSettings?: UserAwsSettings;
+  accountStatus?: AccountDeletionStatus;
+}
+
+export interface SessionHistoryItem {
+  id: string;
+  isCurrent: boolean;
+  status: 'active' | 'revoked' | 'expired';
+  ipAddress: string | null;
+  userAgent: string | null;
+  deviceLabel: string;
+  browser: string;
+  os: string;
+  deviceType: string;
+  createdAt: string;
+  lastUsedAt: string;
+  expiresAt: string;
+  revokedAt: string | null;
+  revokedReason: string | null;
+}
+
+export interface DeviceHistoryItem {
+  key: string;
+  deviceLabel: string;
+  browser: string;
+  os: string;
+  deviceType: string;
+  ipAddress: string | null;
+  isCurrentDevice: boolean;
+  activeSessionsCount: number;
+  totalSessionsCount: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
+export interface SessionAndDeviceHistoryResponse {
+  sessions: SessionHistoryItem[];
+  devices: DeviceHistoryItem[];
 }
 
 export interface ServiceTemplate {
