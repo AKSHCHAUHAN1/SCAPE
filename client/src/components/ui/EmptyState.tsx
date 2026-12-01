@@ -29,7 +29,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         <Icon className="w-7 h-7 text-text-secondary" />
       </div>
 
-      <h3 className="text-lg font-semibold text-text mb-1.5">{title}</h3>
+      <h3 className="font-display text-lg font-bold text-text mb-1.5">{title}</h3>
       <p className="text-sm text-text-secondary max-w-sm mb-6 leading-normal">
         {description}
       </p>
@@ -39,14 +39,14 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           {actionHref ? (
             <Link
               to={actionHref}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary hover:bg-primary-hover rounded-xl shadow-md shadow-primary/20 transition-all cursor-pointer"
+              className="gpu-interactive inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary hover:bg-primary-hover rounded-xl shadow-md shadow-primary/20 cursor-pointer"
             >
               {actionText}
             </Link>
           ) : (
             <button
               onClick={onAction}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary hover:bg-primary-hover rounded-xl shadow-md shadow-primary/20 transition-all cursor-pointer"
+              className="gpu-interactive inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary hover:bg-primary-hover rounded-xl shadow-md shadow-primary/20 cursor-pointer"
             >
               {actionText}
             </button>

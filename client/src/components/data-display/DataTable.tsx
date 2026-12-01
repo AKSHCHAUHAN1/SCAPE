@@ -95,7 +95,7 @@ export function DataTable<T extends Record<string, any>>({
   };
 
   return (
-    <div className="w-full flex flex-col bg-surface border border-border rounded-2xl overflow-hidden shadow-lg shadow-black/20">
+    <div className="w-full flex flex-col bg-surface border border-border rounded-2xl overflow-hidden shadow-xs">
       {/* Table Header Controls */}
       <div className="p-4 border-b border-border flex flex-col sm:flex-row items-center justify-between gap-3 bg-surface/50">
         <div className="relative w-full sm:w-72">

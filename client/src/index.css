@@ -1,25 +1,30 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary: #425cf5;
-  --color-primary-hover: #3048dc;
-  --color-primary-light: #edf0ff;
-  --color-secondary: #0c8f91;
-  --color-success: #16805d;
-  --color-warning: #b76a12;
-  --color-danger: #d74343;
-  --color-info: #3267d6;
+  /* Light Mode ("Warm Architectural Paper") */
+  --color-primary: #3B52EC;
+  --color-primary-hover: #2E43D6;
+  --color-primary-light: #EAEFFE;
+  --color-secondary: #0E8A7E;
+  --color-success: #0E7C5B;
+  --color-warning: #A65F0E;
+  --color-danger: #C8333A;
+  --color-info: #2B5CD9;
 
-  --color-bg: #f5f7fb;
-  --color-bg-secondary: #f1f4f9;
-  --color-bg-tertiary: #e8edf5;
-  --color-surface: #ffffff;
-  --color-border: #e3e8f0;
-  --color-text: #172033;
-  --color-text-secondary: #566176;
-  --color-text-muted: #7a8599;
+  --color-bg: #F7F6F2;
+  --color-bg-secondary: #EFECE6;
+  --color-bg-tertiary: #E6E2D9;
+  --color-surface: #FFFFFF;
+  --color-border: #E4E1D8;
+  --color-text: #111318;
+  --color-text-secondary: #4F5464;
+  --color-text-muted: #767C8F;
 
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-serif-accent: 'Instrument Serif', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
@@ -28,9 +33,14 @@
 
 @layer base {
   :root {
-    --color-chart-axis: #667085;
-    --color-chart-grid: #e3e8f0;
-    --page-glow: rgb(66 92 245 / 5%);
+    --color-chart-axis: #4F5464;
+    --color-chart-grid: #E4E1D8;
+    --color-chart-stroke: #3B52EC;
+    --page-glow: rgba(59, 82, 236, 0.055);
+    --surface-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 100%);
+    --specular-border: rgba(17, 19, 24, 0.08);
+    --spotlight-glow: rgba(59, 82, 236, 0.11);
+    --spotlight-border: rgba(59, 82, 236, 0.34);
     color-scheme: light;
     font-synthesis: none;
     text-rendering: optimizeLegibility;
@@ -39,27 +49,34 @@
     font-optical-sizing: auto;
   }
 
+  /* Dark Mode ("Obsidian Cloud Studio") */
   html.dark {
-    --color-primary: #637bff;
-    --color-primary-hover: #7c90ff;
-    --color-primary-light: #1e294a;
-    --color-secondary: #2dd4bf;
-    --color-success: #34d399;
-    --color-warning: #fbbf24;
-    --color-danger: #f87171;
-    --color-info: #60a5fa;
+    --color-primary: #5B73FF;
+    --color-primary-hover: #7085FF;
+    --color-primary-light: rgba(91, 115, 255, 0.15);
+    --color-secondary: #34D399;
+    --color-success: #34D399;
+    --color-warning: #FBBF24;
+    --color-danger: #FB7185;
+    --color-info: #60A5FA;
 
-    --color-bg: #0b1120;
-    --color-bg-secondary: #111827;
-    --color-bg-tertiary: #1e293b;
-    --color-surface: #131c2e;
-    --color-border: #243146;
-    --color-text: #f1f5f9;
-    --color-text-secondary: #cbd5e1;
-    --color-text-muted: #94a3b8;
-    --color-chart-axis: #94a3b8;
-    --color-chart-grid: #243146;
-    --page-glow: rgb(99 123 255 / 8%);
+    --color-bg: #0A0B10;
+    --color-bg-secondary: #171A26;
+    --color-bg-tertiary: #1F2333;
+    --color-surface: #11131C;
+    --color-border: rgba(244, 244, 240, 0.08);
+    --color-text: #F4F4F0;
+    --color-text-secondary: #A1A6B8;
+    --color-text-muted: #6E7489;
+
+    --color-chart-axis: #A1A6B8;
+    --color-chart-grid: rgba(244, 244, 240, 0.08);
+    --color-chart-stroke: #5B73FF;
+    --page-glow: rgba(91, 115, 255, 0.09);
+    --surface-sheen: linear-gradient(180deg, rgba(244, 244, 240, 0.035) 0%, rgba(244, 244, 240, 0) 100%);
+    --specular-border: rgba(244, 244, 240, 0.08);
+    --spotlight-glow: rgba(91, 115, 255, 0.14);
+    --spotlight-border: rgba(91, 115, 255, 0.42);
     color-scheme: dark;
   }
 
@@ -71,9 +88,18 @@
   }
 
   body {
-    @apply min-h-screen bg-bg text-text font-sans leading-relaxed;
+    @apply min-h-screen bg-bg text-text font-sans text-base leading-relaxed;
     margin: 0;
-    background-image: radial-gradient(ellipse at 4% 0%, var(--page-glow), transparent 32rem);
+    background-image: radial-gradient(ellipse 65% 45% at 8% -5%, var(--page-glow), transparent 65%);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.03em;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
   }
 
   a {
@@ -95,48 +121,153 @@
   }
 
   :focus-visible {
-    outline: 3px solid rgb(66 92 245 / 42%);
+    outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
 
   ::selection {
-    background: rgb(66 92 245 / 22%);
+    background: rgba(91, 115, 255, 0.24);
   }
 }
 
 @layer components {
   .app-card {
     @apply rounded-2xl border border-border bg-surface shadow-sm;
+    background-image: var(--surface-sheen);
   }
 
   .page-eyebrow {
-    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted;
+    @apply font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-text-muted;
+  }
+
+  .font-serif-accent {
+    font-family: var(--font-serif-accent);
+    font-style: italic;
+    font-weight: 400;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 
   /* 60fps compositor-only transitions and section reveals */
   .gpu-interactive {
-    transition-property: transform, opacity, background-color, border-color, color;
-    transition-duration: 150ms;
+    transition-property: transform, opacity, background-color, border-color, color, box-shadow;
+    transition-duration: 180ms;
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
     backface-visibility: hidden;
   }
 
+  .gpu-interactive:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
   .gpu-panel {
-    animation: scape-panel-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: scape-panel-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
     will-change: transform, opacity;
     contain: layout style;
+  }
+
+  /* Specular cursor-tracking card surface (pure CSS variables updated via rAF) */
+  .specular-card {
+    position: relative;
+    background-color: var(--color-surface);
+    background-image: var(--surface-sheen);
+  }
+
+  .specular-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: radial-gradient(
+      340px circle at var(--mx, -999px) var(--my, -999px),
+      var(--spotlight-border),
+      transparent 60%
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .specular-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+      300px circle at var(--mx, -999px) var(--my, -999px),
+      var(--spotlight-glow),
+      transparent 65%
+    );
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .specular-card:hover::before,
+  .specular-card:hover::after {
+    opacity: 1;
+  }
+
+  /* Refined skeleton shimmer */
+  .skeleton-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .skeleton-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(244, 244, 240, 0.06) 50%,
+      transparent 100%
+    );
+    animation: scape-shimmer 1.6s infinite;
+  }
+
+  :root:not(.dark) .skeleton-shimmer::after {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(17, 19, 24, 0.04) 50%,
+      transparent 100%
+    );
   }
 }
 
 @keyframes scape-panel-enter {
   from {
     opacity: 0;
-    transform: translate3d(0, 6px, 0);
+    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
+}
+
+@keyframes scape-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Smooth View Transition theme switch */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html.theme-switching *,
@@ -145,31 +276,31 @@ html.theme-switching *::after {
   transition: none !important;
 }
 
-/* The UI uses pale status backgrounds, so pair status text with AA-friendly ink tones. */
+/* AA+ accessible status badge ink tones in both Light and Dark mode */
 @layer utilities {
   :root:not(.dark) .text-emerald-400,
   :root:not(.dark) .text-emerald-300 { color: #067647; }
   :root:not(.dark) .text-indigo-400,
-  :root:not(.dark) .text-indigo-300 { color: #4338ca; }
+  :root:not(.dark) .text-indigo-300 { color: #3B52EC; }
   :root:not(.dark) .text-rose-400,
-  :root:not(.dark) .text-rose-300 { color: #be123c; }
+  :root:not(.dark) .text-rose-300 { color: #BE123C; }
   :root:not(.dark) .text-amber-400,
-  :root:not(.dark) .text-amber-300 { color: #a16207; }
-  :root:not(.dark) .text-sky-400 { color: #0369a1; }
-  :root:not(.dark) .text-orange-400 { color: #c2410c; }
+  :root:not(.dark) .text-amber-300 { color: #A16207; }
+  :root:not(.dark) .text-sky-400 { color: #0369A1; }
+  :root:not(.dark) .text-orange-400 { color: #C2410C; }
 
   html.dark .text-emerald-400,
-  html.dark .text-emerald-300 { color: #34d399; }
+  html.dark .text-emerald-300 { color: #34D399; }
   html.dark .text-indigo-400,
-  html.dark .text-indigo-300 { color: #818cf8; }
+  html.dark .text-indigo-300 { color: #8CA0FF; }
   html.dark .text-rose-400,
-  html.dark .text-rose-300 { color: #fb7185; }
+  html.dark .text-rose-300 { color: #FB7185; }
   html.dark .text-amber-400,
-  html.dark .text-amber-300 { color: #fbbf24; }
+  html.dark .text-amber-300 { color: #FBBF24; }
   html.dark .text-sky-400,
-  html.dark .text-sky-700 { color: #38bdf8; }
+  html.dark .text-sky-700 { color: #38BDF8; }
   html.dark .text-orange-400,
-  html.dark .text-orange-700 { color: #fb923c; }
+  html.dark .text-orange-700 { color: #FB923C; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -180,5 +311,10 @@ html.theme-switching *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .specular-card::before,
+  .specular-card::after {
+    display: none;
   }
 }

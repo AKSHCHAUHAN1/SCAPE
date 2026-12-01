@@ -1,9 +1,16 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../../components/layout/Layout.js';
 import { StatusBadge } from '../../components/ui/StatusBadge.js';
 import { EmptyState } from '../../components/ui/EmptyState.js';
 import { DataTable } from '../../components/data-display/DataTable.js';
+import {
+  AnimatedNumber,
+  RevealHeading,
+  SpotlightCard,
+  StaggerGrid,
+  StaggerItem,
+} from '../../components/ui/MotionPrimitives.js';
 import { useServices, useDeleteService } from '../../hooks/useServices.js';
 import { useCostSummary } from '../../hooks/useCosts.js';
 import { getApiErrorMessage } from '../../utils/index.js';
@@ -38,7 +45,6 @@ export const ServicesPage: React.FC = () => {
   const [serviceToDelete, setServiceToDelete] = useState<Service | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  // Filtered services
   const filteredServices = useMemo(() => {
     return services.filter((s) => {
       const matchesSearch =
@@ -50,7 +56,6 @@ export const ServicesPage: React.FC = () => {
     });
   }, [services, searchTerm, selectedStatus]);
 
-  // Metric stats
   const metrics = useMemo(() => {
     if (!serviceData) return null;
     const total = services.length;
@@ -75,153 +80,183 @@ export const ServicesPage: React.FC = () => {
 
   return (
     <Layout>
-      <div className="space-y-6">
+      <div className="space-y-6 pb-12">
         {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-primary/10 border border-primary/20 text-primary">
-                <Boxes className="w-5 h-5" />
-              </div>
-              <h1 className="text-2xl font-bold tracking-tight text-text">Service Catalog</h1>
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div className="flex items-start gap-3">
+            <div className="mt-0.5 rounded-xl border border-primary/20 bg-primary-light p-2.5 text-primary">
+              <Boxes className="h-5 w-5" />
             </div>
-            <p className="text-sm text-text-secondary mt-1">
-              Autonomous self-service cloud infrastructure provisioned via Terraform modules
-            </p>
+            <div>
+              <p className="page-eyebrow mb-1">Cloud inventory</p>
+              <RevealHeading className="font-display text-2xl font-extrabold tracking-[-0.035em] text-text sm:text-[28px]">
+                Service Catalog
+              </RevealHeading>
+              <p className="mt-0.5 text-sm text-text-secondary">
+                Self-service AWS stacks provisioned with Terraform and GitHub Actions
+              </p>
+            </div>
           </div>
 
           <Link
             to="/services/new"
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-primary to-primary-hover hover:shadow-lg hover:shadow-primary/25 text-white font-medium text-sm rounded-xl transition-all shadow-md cursor-pointer shrink-0"
+            className="gpu-interactive inline-flex shrink-0 items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary/20 hover:bg-primary-hover"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="h-4 w-4" />
             <span>Create New Service</span>
           </Link>
         </div>
 
         {/* Top Metric Stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="p-4 rounded-2xl bg-surface border border-border shadow-md shadow-black/10">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-text-muted">Total Services</span>
-              <Layers className="w-4 h-4 text-text-secondary" />
-            </div>
-            <p className="text-2xl font-extrabold text-text mt-2">{metrics?.total ?? '—'}</p>
-            <span className="text-[11px] text-text-muted">In your personal workspace</span>
-          </div>
+        <StaggerGrid className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <StaggerItem>
+            <SpotlightCard className="p-4 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-text-muted">Total Services</span>
+                <Layers className="h-4 w-4 text-text-secondary" />
+              </div>
+              <p className="mt-2 font-mono text-2xl font-extrabold text-text tabular-nums">
+                {metrics ? <AnimatedNumber value={metrics.total} /> : '—'}
+              </p>
+              <span className="text-[11px] text-text-muted">In your personal workspace</span>
+            </SpotlightCard>
+          </StaggerItem>
 
-          <div className="p-4 rounded-2xl bg-surface border border-border shadow-md shadow-black/10">
-            <div className="flex items-center justify-between">
+          <StaggerItem>
+            <SpotlightCard className="p-4 shadow-xs">
+              <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-text-muted">Active services</span>
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            </div>
-            <p className="text-2xl font-extrabold text-emerald-400 mt-2">{metrics?.active ?? '—'}</p>
-            <span className="text-[11px] text-text-muted font-medium">Ready for deployment</span>
-          </div>
+                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              </div>
+              <p className="mt-2 font-mono text-2xl font-extrabold text-emerald-400 tabular-nums">
+                {metrics ? <AnimatedNumber value={metrics.active} /> : '—'}
+              </p>
+              <span className="text-[11px] font-medium text-text-muted">Ready for deployment</span>
+            </SpotlightCard>
+          </StaggerItem>
 
-          <div className="p-4 rounded-2xl bg-surface border border-border shadow-md shadow-black/10">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-text-muted">Provisioning Queue</span>
-              <Clock className="w-4 h-4 text-indigo-400" />
-            </div>
-            <p className="text-2xl font-extrabold text-indigo-400 mt-2">{metrics?.provisioning ?? '—'}</p>
-            <span className="text-[11px] text-indigo-400/80 font-medium">
-              {!metrics
-                ? 'Queue data unavailable'
-                : metrics.provisioning > 0
-                  ? 'In Terraform pipeline'
-                  : 'No active provisioning jobs'}
-            </span>
-          </div>
+          <StaggerItem>
+            <SpotlightCard className="p-4 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-text-muted">Provisioning Queue</span>
+                <Clock className="h-4 w-4 text-indigo-400" />
+              </div>
+              <p className="mt-2 font-mono text-2xl font-extrabold text-indigo-400 tabular-nums">
+                {metrics ? <AnimatedNumber value={metrics.provisioning} /> : '—'}
+              </p>
+              <span className="text-[11px] font-medium text-indigo-400/80">
+                {!metrics
+                  ? 'Queue data unavailable'
+                  : metrics.provisioning > 0
+                    ? 'In Terraform pipeline'
+                    : 'No active provisioning jobs'}
+              </span>
+            </SpotlightCard>
+          </StaggerItem>
 
-          <div className="p-4 rounded-2xl bg-surface border border-border shadow-md shadow-black/10">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-text-muted">Current month spend</span>
-              <TrendingUp className="w-4 h-4 text-secondary" />
-            </div>
-            <p className="text-2xl font-extrabold text-secondary mt-2">
-              {costSummary?.monthlyCostUsd == null ? '—' : `$${costSummary.monthlyCostUsd.toFixed(2)}`}
-            </p>
-            <span className="text-[11px] text-text-muted font-mono">
-              {costSummary?.hasAwsData ? 'USD · AWS Cost Explorer' : 'No AWS cost records yet'}
-            </span>
-          </div>
-        </div>
+          <StaggerItem>
+            <SpotlightCard className="p-4 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-text-muted">Current month spend</span>
+                <TrendingUp className="h-4 w-4 text-emerald-400" />
+              </div>
+              <p className="mt-2 font-mono text-2xl font-extrabold text-emerald-400 tabular-nums">
+                {costSummary?.monthlyCostUsd == null ? (
+                  '—'
+                ) : (
+                  <AnimatedNumber value={costSummary.monthlyCostUsd} decimals={2} prefix="$" />
+                )}
+              </p>
+              <span className="font-mono text-[11px] text-text-muted">
+                {costSummary?.hasAwsData ? 'USD · AWS Cost Explorer' : 'No AWS cost records yet'}
+              </span>
+            </SpotlightCard>
+          </StaggerItem>
+        </StaggerGrid>
 
         {/* Filter Controls & View Switcher */}
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-surface border border-border">
-          {/* Search Bar */}
+        <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-4 md:flex-row">
           <div className="relative w-full md:w-80">
-            <Search className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search service name, region..."
-              className="w-full pl-9 pr-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text placeholder:text-text-muted focus:outline-none focus:border-primary transition-colors"
+              className="w-full rounded-xl border border-border bg-bg-secondary py-2 pl-9 pr-3 text-xs text-text placeholder:text-text-muted transition-colors focus:border-primary focus:outline-none"
             />
           </div>
 
-          {/* Status Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto pb-1 md:pb-0">
-            {['ALL', 'ACTIVE', 'PROVISIONING', 'PENDING', 'FAILED', 'DECOMMISSIONING', 'DECOMMISSIONED'].map((status) => (
-              <button
-                key={status}
-                onClick={() => setSelectedStatus(status)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all whitespace-nowrap cursor-pointer ${
-                  selectedStatus === status
-                    ? 'bg-primary text-white shadow-sm shadow-primary/30'
-                    : 'bg-bg-secondary text-text-muted hover:text-text hover:bg-bg-tertiary'
-                }`}
-              >
-                {status.charAt(0) + status.slice(1).toLowerCase()}
-              </button>
-            ))}
+          <div className="flex w-full items-center gap-1.5 overflow-x-auto pb-1 md:w-auto md:pb-0">
+            {['ALL', 'ACTIVE', 'PROVISIONING', 'PENDING', 'FAILED', 'DECOMMISSIONING', 'DECOMMISSIONED'].map(
+              (status) => (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setSelectedStatus(status)}
+                  className={`gpu-interactive whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-medium ${
+                    selectedStatus === status
+                      ? 'bg-primary text-white shadow-sm shadow-primary/25'
+                      : 'bg-bg-secondary text-text-muted hover:bg-bg-tertiary hover:text-text'
+                  }`}
+                >
+                  {status.charAt(0) + status.slice(1).toLowerCase()}
+                </button>
+              ),
+            )}
           </div>
 
-          {/* View Toggle */}
-          <div className="flex items-center gap-1 border border-border rounded-xl p-1 bg-bg-secondary shrink-0">
+          <div className="flex shrink-0 items-center gap-1 rounded-xl border border-border bg-bg-secondary p-1">
             <button
+              type="button"
               onClick={() => setViewMode('grid')}
-              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                viewMode === 'grid' ? 'bg-surface text-primary shadow-sm' : 'text-text-muted hover:text-text'
+              className={`rounded-lg p-1.5 transition-colors ${
+                viewMode === 'grid'
+                  ? 'bg-surface text-primary shadow-sm'
+                  : 'text-text-muted hover:text-text'
               }`}
               aria-label="Grid view"
             >
-              <LayoutGrid className="w-4 h-4" />
+              <LayoutGrid className="h-4 w-4" />
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('table')}
-              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                viewMode === 'table' ? 'bg-surface text-primary shadow-sm' : 'text-text-muted hover:text-text'
+              className={`rounded-lg p-1.5 transition-colors ${
+                viewMode === 'table'
+                  ? 'bg-surface text-primary shadow-sm'
+                  : 'text-text-muted hover:text-text'
               }`}
               aria-label="Table view"
             >
-              <List className="w-4 h-4" />
+              <List className="h-4 w-4" />
             </button>
           </div>
         </div>
 
         {/* Loading & Error States */}
         {isLoading && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, idx) => (
               <div
                 key={idx}
-                className="h-52 rounded-2xl bg-surface border border-border p-5 animate-pulse flex flex-col justify-between"
+                className="skeleton-shimmer flex h-52 animate-pulse flex-col justify-between rounded-2xl border border-border bg-surface p-5"
               >
                 <div className="space-y-3">
-                  <div className="h-5 bg-bg-tertiary rounded-md w-1/2" />
-                  <div className="h-4 bg-bg-tertiary rounded-md w-3/4" />
+                  <div className="h-5 w-1/2 rounded-md bg-bg-tertiary" />
+                  <div className="h-4 w-3/4 rounded-md bg-bg-tertiary" />
                 </div>
-                <div className="h-8 bg-bg-tertiary rounded-md w-full" />
+                <div className="h-8 w-full rounded-md bg-bg-tertiary" />
               </div>
             ))}
           </div>
         )}
 
         {error && (
-          <div className="flex flex-col gap-3 rounded-xl border border-border bg-bg-secondary/70 p-4 text-sm sm:flex-row sm:items-center sm:justify-between" role="alert">
+          <div
+            className="flex flex-col gap-3 rounded-xl border border-border bg-bg-secondary/70 p-4 text-sm sm:flex-row sm:items-center sm:justify-between"
+            role="alert"
+          >
             <div>
               <p className="font-medium text-text">Unable to load services</p>
               <p className="mt-1 text-xs text-text-secondary">
@@ -229,6 +264,7 @@ export const ServicesPage: React.FC = () => {
               </p>
             </div>
             <button
+              type="button"
               onClick={() => refetch()}
               className="self-start rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-bg-secondary sm:self-auto"
             >
@@ -237,7 +273,6 @@ export const ServicesPage: React.FC = () => {
           </div>
         )}
 
-        {/* Content Views */}
         {!isLoading && !error && (
           <>
             {filteredServices.length === 0 ? (
@@ -253,120 +288,124 @@ export const ServicesPage: React.FC = () => {
                 actionHref="/services/new"
               />
             ) : viewMode === 'grid' ? (
-              /* Grid View */
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
                 {filteredServices.map((service) => {
                   const meta = getTemplateMeta(service.templateType, service.templateName);
                   return (
-                  <div
-                    key={service.id}
-                    className="group bg-surface hover:bg-surface/90 border border-border hover:border-primary/40 rounded-2xl p-5 shadow-lg shadow-black/10 transition-all duration-200 flex flex-col justify-between relative overflow-hidden"
-                  >
-                    {/* Top glow accent */}
-                    <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary/40 via-secondary/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-
-                    <div>
-                      <div className="flex items-start justify-between gap-2 mb-3">
-                        <div className="min-w-0">
-                          <Link
-                            to={`/services/${service.id}`}
-                            className="font-bold text-base text-text hover:text-primary transition-colors truncate block"
-                          >
-                            {service.name}
-                          </Link>
-                          <div className="flex items-center gap-1.5 text-xs text-text-muted mt-0.5">
-                            <Globe className="w-3.5 h-3.5 text-text-secondary" />
-                            <span className="font-mono">{service.region}</span>
-                          </div>
-                        </div>
-                        <StatusBadge status={service.status} size="sm" />
-                      </div>
-
-                      <div className="p-3 rounded-xl bg-bg-secondary/60 border border-border/60 my-3 text-xs space-y-1.5">
-                        <div className="flex items-center justify-between text-text-muted">
-                          <span>Template</span>
-                          <span className="text-text font-medium">{service.templateName || 'Cloud service'}</span>
-                        </div>
-                        {meta.isApi ? (
-                          <>
-                            <div className="flex items-center justify-between text-text-muted">
-                              <span>Compute</span>
-                              <span className="text-text font-medium">
-                                {service.computeMode === 'ec2' ? `EC2 · ${service.ec2InstanceType ?? 'custom'}` : 'AWS Fargate'}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between text-text-muted">
-                              <span>Database</span>
-                              <span className="text-text font-medium">
-                                {service.includeDatabase ? 'RDS PostgreSQL' : 'Stateless'}
-                              </span>
-                            </div>
-                          </>
-                        ) : (
-                          <div className="flex items-center justify-between text-text-muted">
-                            <span>Hosting</span>
-                            <span className="text-text font-medium">S3 + CloudFront ({service.outputDirectory || 'dist'}/)</span>
-                          </div>
-                        )}
-                        <div className="flex items-center justify-between text-text-muted">
-                          <span>Created</span>
-                          <span>{new Date(service.createdAt).toLocaleDateString()}</span>
-                        </div>
-                        {service.repositoryUrl && (
-                          <div className="flex items-center justify-between text-text-muted truncate">
-                            <span>Repository</span>
-                            <a
-                              href={service.repositoryUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-primary hover:underline flex items-center gap-1 truncate max-w-[140px]"
+                    <SpotlightCard
+                      key={service.id}
+                      className="group relative flex flex-col justify-between overflow-hidden p-5 shadow-xs hover:border-primary/40"
+                    >
+                      <div>
+                        <div className="mb-3 flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <Link
+                              to={`/services/${service.id}`}
+                              className="block truncate font-display text-base font-bold text-text transition-colors hover:text-primary"
                             >
-                              <span>GitHub</span>
-                              <ExternalLink className="w-2.5 h-2.5" />
-                            </a>
+                              {service.name}
+                            </Link>
+                            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-text-muted">
+                              <Globe className="h-3.5 w-3.5 text-text-secondary" />
+                              <span className="font-mono">{service.region}</span>
+                            </div>
                           </div>
-                        )}
+                          <StatusBadge status={service.status} size="sm" />
+                        </div>
+
+                        <div className="my-3 space-y-1.5 rounded-xl border border-border/60 bg-bg-secondary/60 p-3 text-xs">
+                          <div className="flex items-center justify-between text-text-muted">
+                            <span>Template</span>
+                            <span className="font-medium text-text">
+                              {service.templateName || 'Cloud service'}
+                            </span>
+                          </div>
+                          {meta.isApi ? (
+                            <>
+                              <div className="flex items-center justify-between text-text-muted">
+                                <span>Compute</span>
+                                <span className="font-medium text-text">
+                                  {service.computeMode === 'ec2'
+                                    ? `EC2 · ${service.ec2InstanceType ?? 'custom'}`
+                                    : 'AWS Fargate'}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between text-text-muted">
+                                <span>Database</span>
+                                <span className="font-medium text-text">
+                                  {service.includeDatabase ? 'RDS PostgreSQL' : 'Stateless'}
+                                </span>
+                              </div>
+                            </>
+                          ) : (
+                            <div className="flex items-center justify-between text-text-muted">
+                              <span>Hosting</span>
+                              <span className="font-medium text-text">
+                                S3 + CloudFront ({service.outputDirectory || 'dist'}/)
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between text-text-muted">
+                            <span>Created</span>
+                            <span className="font-mono tabular-nums">
+                              {new Date(service.createdAt).toLocaleDateString()}
+                            </span>
+                          </div>
+                          {service.repositoryUrl && (
+                            <div className="flex items-center justify-between truncate text-text-muted">
+                              <span>Repository</span>
+                              <a
+                                href={service.repositoryUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex max-w-[140px] items-center gap-1 truncate text-primary hover:underline"
+                              >
+                                <span>GitHub</span>
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
 
-                    {/* Bottom Action Footer */}
-                    <div className="pt-3 border-t border-border/80 flex items-center justify-between gap-2 text-xs">
-                      <Link
-                        to={`/services/${service.id}`}
-                        className="inline-flex items-center gap-1.5 text-primary hover:text-primary-hover font-semibold py-1.5 transition-colors"
-                      >
-                        <span>Details &amp; Logs</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
-
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center justify-between gap-2 border-t border-border/80 pt-3 text-xs">
                         <Link
-                          to={`/services/${service.id}/costs`}
-                          title="View Costs"
-                          className="p-1.5 rounded-lg border border-border hover:bg-bg-secondary text-text-secondary hover:text-text transition-colors"
+                          to={`/services/${service.id}`}
+                          className="inline-flex items-center gap-1.5 py-1.5 font-semibold text-primary transition-colors hover:text-primary-hover"
                         >
-                          <DollarSign className="w-3.5 h-3.5" />
+                          <span>Details &amp; Logs</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
                         </Link>
-                        {service.status !== 'decommissioned' && service.status !== 'decommissioning' && (
-                          <button
-                            onClick={() => {
-                              setDeleteError(null);
-                              setServiceToDelete(service);
-                            }}
-                            title="Decommission Service"
-                            className="p-1.5 rounded-lg border border-border hover:bg-danger/10 text-text-secondary hover:text-danger transition-colors cursor-pointer"
+
+                        <div className="flex items-center gap-1.5">
+                          <Link
+                            to={`/services/${service.id}/costs`}
+                            title="View Costs"
+                            className="rounded-lg border border-border p-1.5 text-text-secondary transition-colors hover:bg-bg-secondary hover:text-text"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
+                            <DollarSign className="h-3.5 w-3.5" />
+                          </Link>
+                          {service.status !== 'decommissioned' &&
+                            service.status !== 'decommissioning' && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDeleteError(null);
+                                  setServiceToDelete(service);
+                                }}
+                                title="Decommission Service"
+                                className="rounded-lg border border-border p-1.5 text-text-secondary transition-colors hover:bg-danger/10 hover:text-danger"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                        </div>
                       </div>
-                    </div>
-                  </div>
+                    </SpotlightCard>
                   );
                 })}
               </div>
             ) : (
-              /* Table View */
               <DataTable
                 data={filteredServices}
                 keyExtractor={(item) => item.id}
@@ -378,9 +417,9 @@ export const ServicesPage: React.FC = () => {
                     render: (s) => (
                       <Link
                         to={`/services/${s.id}`}
-                        className="font-semibold text-text hover:text-primary flex items-center gap-2"
+                        className="flex items-center gap-2 font-semibold text-text hover:text-primary"
                       >
-                        <Server className="w-4 h-4 text-text-muted" />
+                        <Server className="h-4 w-4 text-text-muted" />
                         <span>{s.name}</span>
                       </Link>
                     ),
@@ -401,7 +440,11 @@ export const ServicesPage: React.FC = () => {
                     key: 'createdAt',
                     header: 'Created',
                     sortable: true,
-                    render: (s) => new Date(s.createdAt).toLocaleDateString(),
+                    render: (s) => (
+                      <span className="font-mono text-xs tabular-nums">
+                        {new Date(s.createdAt).toLocaleDateString()}
+                      </span>
+                    ),
                   },
                   {
                     key: 'actions',
@@ -411,27 +454,28 @@ export const ServicesPage: React.FC = () => {
                       <div className="flex items-center justify-end gap-2">
                         <Link
                           to={`/services/${s.id}`}
-                          className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-bg-secondary hover:bg-bg-tertiary text-text"
+                          className="rounded-lg bg-bg-secondary px-2.5 py-1 text-xs font-semibold text-text hover:bg-bg-tertiary"
                         >
                           Manage
                         </Link>
                         <Link
                           to={`/services/${s.id}/costs`}
-                          className="p-1 rounded-lg hover:bg-bg-secondary text-text-muted hover:text-text"
+                          className="rounded-lg p-1 text-text-muted hover:bg-bg-secondary hover:text-text"
                           title="Cost Breakdown"
                         >
-                          <DollarSign className="w-4 h-4" />
+                          <DollarSign className="h-4 w-4" />
                         </Link>
                         {s.status !== 'decommissioned' && s.status !== 'decommissioning' && (
                           <button
+                            type="button"
                             onClick={() => {
                               setDeleteError(null);
                               setServiceToDelete(s);
                             }}
-                            className="p-1 rounded-lg hover:bg-danger/10 text-text-muted hover:text-danger cursor-pointer"
+                            className="rounded-lg p-1 text-text-muted hover:bg-danger/10 hover:text-danger"
                             title="Decommission Service"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="h-4 w-4" />
                           </button>
                         )}
                       </div>
@@ -445,36 +489,43 @@ export const ServicesPage: React.FC = () => {
 
         {/* Decommission Confirmation Modal */}
         {serviceToDelete && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-surface border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-              <div className="w-12 h-12 rounded-xl bg-danger/10 border border-danger/20 flex items-center justify-center text-danger">
-                <Trash2 className="w-6 h-6" />
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-md space-y-4 rounded-2xl border border-border bg-surface p-6 shadow-2xl">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-danger/20 bg-danger/10 text-danger">
+                <Trash2 className="h-6 w-6" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-text">Decommission Service?</h3>
-                <p className="text-xs text-text-secondary mt-1 leading-normal">
+                <h3 className="font-display text-lg font-bold text-text">Decommission Service?</h3>
+                <p className="mt-1 text-xs leading-normal text-text-secondary">
                   Are you sure you want to decommission{' '}
-                  <span className="font-semibold text-text">"{serviceToDelete.name}"</span>? SCAPE will remove its cloud infrastructure, including its database and data. Your GitHub repository and SCAPE service, job, and cost history will be retained.
+                  <span className="font-semibold text-text">"{serviceToDelete.name}"</span>? SCAPE
+                  will remove its cloud infrastructure, including its database and data. Your GitHub
+                  repository and SCAPE service, job, and cost history will be retained.
                 </p>
               </div>
 
               {deleteError && (
-                <p role="alert" className="rounded-xl border border-danger/20 bg-danger/10 px-3 py-2 text-xs text-danger">
+                <p
+                  role="alert"
+                  className="rounded-xl border border-danger/20 bg-danger/10 px-3 py-2 text-xs text-danger"
+                >
                   {deleteError}
                 </p>
               )}
 
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button
+                  type="button"
                   onClick={() => setServiceToDelete(null)}
-                  className="px-4 py-2 text-xs font-medium rounded-xl border border-border hover:bg-bg-secondary transition-colors cursor-pointer"
+                  className="rounded-xl border border-border px-4 py-2 text-xs font-medium transition-colors hover:bg-bg-secondary"
                 >
                   Cancel
                 </button>
                 <button
+                  type="button"
                   onClick={handleDelete}
                   disabled={deleteServiceMutation.isPending}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-danger hover:bg-danger/90 text-white transition-all cursor-pointer shadow-md disabled:opacity-50"
+                  className="rounded-xl bg-danger px-4 py-2 text-xs font-semibold text-white shadow-md transition-all hover:bg-danger/90 disabled:opacity-50"
                 >
                   {deleteServiceMutation.isPending ? 'Decommissioning...' : 'Yes, Decommission'}
                 </button>

@@ -1,10 +1,16 @@
 import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
+import { motion, useReducedMotion } from 'motion/react';
 import { Layout } from '../../components/layout/Layout.js';
 import { StatusBadge } from '../../components/ui/StatusBadge.js';
 import { ProvisioningProgress } from '../../components/feedback/ProvisioningProgress.js';
 import { DataTable } from '../../components/data-display/DataTable.js';
 import { EmptyState } from '../../components/ui/EmptyState.js';
+import {
+  RevealHeading,
+  SCAPE_EASE,
+  SpotlightCard,
+} from '../../components/ui/MotionPrimitives.js';
 import {
   useService,
   useServiceHealth,
@@ -37,6 +43,7 @@ import {
 export const ServiceDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const shouldReduce = useReducedMotion();
 
   const { data: service, isLoading: serviceLoading, error: serviceError } = useService(id);
   const { data: serviceHealth, isLoading: healthLoading } = useServiceHealth(id);
@@ -48,13 +55,14 @@ export const ServiceDetailPage: React.FC = () => {
   const retryJobMutation = useRetryProvisioningJob();
   const deleteServiceMutation = useDeleteService();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'deployments' | 'jobs' | 'activity' | 'config'>('overview');
+  const [activeTab, setActiveTab] = useState<
+    'overview' | 'deployments' | 'jobs' | 'activity' | 'config'
+  >('overview');
   const [showDeployModal, setShowDeployModal] = useState(false);
   const [showDecommissionModal, setShowDecommissionModal] = useState(false);
   const [decommissionError, setDecommissionError] = useState<string | null>(null);
   const [retryError, setRetryError] = useState<string | null>(null);
 
-  // Latest job
   const latestJob = jobs[0];
 
   const handleTriggerDeploy = async (e: React.FormEvent) => {
@@ -97,9 +105,9 @@ export const ServiceDetailPage: React.FC = () => {
   if (serviceLoading) {
     return (
       <Layout>
-        <div className="space-y-6 animate-pulse">
-          <div className="h-20 bg-surface rounded-2xl border border-border" />
-          <div className="h-64 bg-surface rounded-2xl border border-border" />
+        <div className="animate-pulse space-y-6">
+          <div className="skeleton-shimmer h-28 rounded-2xl border border-border bg-surface" />
+          <div className="skeleton-shimmer h-64 rounded-2xl border border-border bg-surface" />
         </div>
       </Layout>
     );
@@ -108,16 +116,16 @@ export const ServiceDetailPage: React.FC = () => {
   if (serviceError || !service) {
     return (
       <Layout>
-        <div className="p-8 text-center bg-surface border border-border rounded-2xl max-w-lg mx-auto">
-          <h2 className="text-lg font-bold text-text mb-2">Service Not Found</h2>
-          <p className="text-xs text-text-secondary mb-4">
+        <div className="mx-auto max-w-lg rounded-2xl border border-border bg-surface p-8 text-center">
+          <h2 className="mb-2 font-display text-lg font-bold text-text">Service Not Found</h2>
+          <p className="mb-4 text-xs text-text-secondary">
             Could not retrieve service details. You may not have permission to view it.
           </p>
           <Link
             to="/services"
-            className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white text-xs font-semibold rounded-xl"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="h-4 w-4" />
             <span>Return to Service Catalog</span>
           </Link>
         </div>
@@ -128,37 +136,40 @@ export const ServiceDetailPage: React.FC = () => {
   return (
     <Layout>
       <div className="space-y-6 pb-12">
-        {/* Back Link */}
         <div>
           <Link
             to="/services"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-muted hover:text-text transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-muted transition-colors hover:text-text"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="h-4 w-4" />
             <span>Back to Service Catalog</span>
           </Link>
         </div>
 
         {/* Service Header Card */}
-        <div className="p-6 rounded-2xl bg-surface border border-border shadow-xl shadow-black/20 flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
+        <SpotlightCard className="relative flex flex-col justify-between gap-6 overflow-hidden p-6 shadow-xs md:flex-row md:items-center">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-extrabold text-text tracking-tight">{service.name}</h1>
+              <RevealHeading className="font-display text-2xl font-extrabold tracking-[-0.035em] text-text">
+                {service.name}
+              </RevealHeading>
               <StatusBadge status={service.status} size="md" />
             </div>
 
             <div className="flex flex-wrap items-center gap-4 text-xs text-text-muted">
               <span className="flex items-center gap-1">
-                <Globe className="w-3.5 h-3.5 text-secondary" />
+                <Globe className="h-3.5 w-3.5 text-primary" />
                 <span className="font-mono text-text">{service.region}</span>
               </span>
               <span>•</span>
               <span className="flex items-center gap-1">
-                <Layers className="w-3.5 h-3.5 text-text-muted" />
+                <Layers className="h-3.5 w-3.5 text-text-muted" />
                 <span>{service.templateName || 'Service template'}</span>
               </span>
               <span>•</span>
-              <span>Created {new Date(service.createdAt).toLocaleDateString()}</span>
+              <span className="font-mono tabular-nums">
+                Created {new Date(service.createdAt).toLocaleDateString()}
+              </span>
             </div>
 
             {service.repositoryUrl && (
@@ -167,9 +178,9 @@ export const ServiceDetailPage: React.FC = () => {
                   href={service.repositoryUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-mono text-primary hover:underline"
+                  className="inline-flex items-center gap-1.5 font-mono text-xs text-primary hover:underline"
                 >
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <ExternalLink className="h-3.5 w-3.5" />
                   <span>{service.repositoryUrl}</span>
                 </a>
               </div>
@@ -181,7 +192,7 @@ export const ServiceDetailPage: React.FC = () => {
                   href={service.serviceEndpoint}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-success/5 px-2.5 py-1.5 text-xs font-semibold text-success hover:bg-success/10"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-success/10 px-2.5 py-1.5 text-xs font-semibold text-success hover:bg-success/15"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                   Open deployed service
@@ -190,157 +201,214 @@ export const ServiceDetailPage: React.FC = () => {
             )}
           </div>
 
-          {/* Quick Action Buttons */}
           <div className="flex flex-wrap items-center gap-2.5">
             <button
+              type="button"
               onClick={() => setShowDeployModal(true)}
               disabled={service.status !== 'active' || !service.repositoryUrl}
-              title={!service.repositoryUrl ? 'A GitHub repository is not connected yet' : undefined}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-primary to-primary-hover hover:shadow-primary/30 text-white text-xs font-bold rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              title={
+                !service.repositoryUrl ? 'A GitHub repository is not connected yet' : undefined
+              }
+              className="gpu-interactive inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-md shadow-primary/20 hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Play className="w-3.5 h-3.5 fill-current" />
+              <Play className="h-3.5 w-3.5 fill-current" />
               <span>Deploy</span>
             </button>
 
             <Link
               to={`/services/${service.id}/costs`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-bg-secondary hover:bg-bg-tertiary border border-border text-text text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              className="gpu-interactive inline-flex items-center gap-1.5 rounded-xl border border-border bg-bg-secondary px-3.5 py-2 text-xs font-semibold text-text hover:bg-bg-tertiary"
             >
-              <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
+              <DollarSign className="h-3.5 w-3.5 text-emerald-400" />
               <span>Costs</span>
             </Link>
 
             {service.status !== 'decommissioned' && service.status !== 'decommissioning' && (
               <button
+                type="button"
                 onClick={() => {
                   setDecommissionError(null);
                   setShowDecommissionModal(true);
                 }}
-                className="p-2 bg-bg-secondary hover:bg-danger/10 border border-border text-text-muted hover:text-danger rounded-xl transition-colors cursor-pointer"
+                className="gpu-interactive rounded-xl border border-border bg-bg-secondary p-2 text-text-muted hover:bg-danger/10 hover:text-danger"
                 title="Decommission Service"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="h-4 w-4" />
               </button>
             )}
           </div>
-        </div>
+        </SpotlightCard>
 
-        {/* Tab Navigation */}
-        <div className="border-b border-border flex items-center gap-4 text-xs font-semibold overflow-x-auto">
-          {[
-            { key: 'overview', label: 'Overview & Infrastructure', icon: Server },
-            { key: 'deployments', label: `Deployments (${deployments.length})`, icon: GitBranch },
-            { key: 'jobs', label: `Provisioning Pipeline (${jobs.length})`, icon: Terminal },
-            { key: 'activity', label: `Activity (${auditLogs.length})`, icon: Activity },
-            { key: 'config', label: 'Configuration & Policy', icon: Shield },
-          ].map((tab) => {
+        {/* Tab Navigation with shared layout indicator */}
+        <div className="flex items-center gap-4 overflow-x-auto border-b border-border text-xs font-semibold">
+          {(
+            [
+              { key: 'overview', label: 'Overview & Infrastructure', icon: Server },
+              { key: 'deployments', label: `Deployments (${deployments.length})`, icon: GitBranch },
+              { key: 'jobs', label: `Provisioning Pipeline (${jobs.length})`, icon: Terminal },
+              { key: 'activity', label: `Activity (${auditLogs.length})`, icon: Activity },
+              { key: 'config', label: 'Configuration & Policy', icon: Shield },
+            ] as const
+          ).map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.key;
             return (
               <button
                 key={tab.key}
-                onClick={() => setActiveTab(tab.key as any)}
-                className={`flex items-center gap-2 pb-3 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
-                  isActive
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-text-muted hover:text-text'
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`relative flex items-center gap-2 whitespace-nowrap pb-3 transition-colors ${
+                  isActive ? 'text-primary' : 'text-text-muted hover:text-text'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="h-4 w-4" />
                 <span>{tab.label}</span>
+                {isActive && (
+                  <motion.span
+                    layoutId="service-detail-tab"
+                    transition={shouldReduce ? { duration: 0 } : { duration: 0.25, ease: SCAPE_EASE }}
+                    className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-primary"
+                  />
+                )}
               </button>
             );
           })}
         </div>
 
-        {/* ================= TAB 1: OVERVIEW ================= */}
+        {/* TAB 1: OVERVIEW */}
         {activeTab === 'overview' && (
           <div className="space-y-6">
-            <div className={`flex flex-col gap-1 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${serviceHealth?.status === 'healthy' ? 'border-success/20 bg-success/5' : serviceHealth?.status === 'unhealthy' ? 'border-danger/20 bg-danger/5' : 'border-border bg-surface'}`}>
+            <div
+              className={`flex flex-col gap-1 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${
+                serviceHealth?.status === 'healthy'
+                  ? 'border-success/25 bg-success/5'
+                  : serviceHealth?.status === 'unhealthy'
+                    ? 'border-danger/25 bg-danger/5'
+                    : 'border-border bg-surface'
+              }`}
+            >
               <div className="flex items-center gap-3">
-                <span className={`h-2.5 w-2.5 rounded-full ${serviceHealth?.status === 'healthy' ? 'bg-success' : serviceHealth?.status === 'unhealthy' ? 'bg-danger' : 'bg-text-muted'}`} />
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ${
+                    serviceHealth?.status === 'healthy'
+                      ? 'bg-success'
+                      : serviceHealth?.status === 'unhealthy'
+                        ? 'bg-danger'
+                        : 'bg-text-muted'
+                  }`}
+                />
                 <div>
                   <h3 className="text-sm font-semibold text-text">
-                    {healthLoading ? 'Checking endpoint…' : serviceHealth?.status === 'healthy' ? 'Endpoint responding' : serviceHealth?.status === 'unhealthy' ? 'Endpoint unavailable' : 'Health check unavailable'}
+                    {healthLoading
+                      ? 'Checking endpoint…'
+                      : serviceHealth?.status === 'healthy'
+                        ? 'Endpoint responding'
+                        : serviceHealth?.status === 'unhealthy'
+                          ? 'Endpoint unavailable'
+                          : 'Health check unavailable'}
                   </h3>
                   <p className="text-xs text-text-secondary">
-                    {serviceHealth?.status === 'unknown' ? 'Checks run after provisioning when the endpoint is available.' : serviceHealth?.checkedAt ? `Last checked ${new Date(serviceHealth.checkedAt).toLocaleTimeString()}` : 'Waiting for the first check'}
+                    {serviceHealth?.status === 'unknown'
+                      ? 'Checks run after provisioning when the endpoint is available.'
+                      : serviceHealth?.checkedAt
+                        ? `Last checked ${new Date(serviceHealth.checkedAt).toLocaleTimeString()}`
+                        : 'Waiting for the first check'}
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-mono text-text-muted">
-                {serviceHealth?.statusCode ? `HTTP ${serviceHealth.statusCode}` : ''}{serviceHealth?.latencyMs != null ? ` · ${serviceHealth.latencyMs} ms` : ''}
+              <span className="font-mono text-xs text-text-muted tabular-nums">
+                {serviceHealth?.statusCode ? `HTTP ${serviceHealth.statusCode}` : ''}
+                {serviceHealth?.latencyMs != null ? ` · ${serviceHealth.latencyMs} ms` : ''}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-              <div className="p-4 rounded-2xl bg-surface border border-border">
-                <div className="flex items-center gap-2 text-xs text-text-muted mb-2">
-                  <Server className="w-4 h-4 text-primary" /> Service state
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+              <SpotlightCard className="p-4">
+                <div className="mb-2 flex items-center gap-2 text-xs text-text-muted">
+                  <Server className="h-4 w-4 text-primary" /> Service state
                 </div>
                 <StatusBadge status={service.status} size="sm" />
-              </div>
-              <div className="p-4 rounded-2xl bg-surface border border-border">
-                <div className="flex items-center gap-2 text-xs text-text-muted mb-2">
-                  <Layers className="w-4 h-4 text-secondary" /> Template
+              </SpotlightCard>
+              <SpotlightCard className="p-4">
+                <div className="mb-2 flex items-center gap-2 text-xs text-text-muted">
+                  <Layers className="h-4 w-4 text-primary" /> Template
                 </div>
-                <p className="text-sm font-semibold text-text truncate">{service.templateName || service.templateId}</p>
-                <p className="mt-1 text-[11px] text-text-muted">{getTemplateMeta(service.templateType, service.templateName).runtimeLabel}</p>
-              </div>
-              <div className="p-4 rounded-2xl bg-surface border border-border">
-                <div className="flex items-center gap-2 text-xs text-text-muted mb-2">
-                  <Globe className="w-4 h-4 text-primary" /> Environment
+                <p className="truncate text-sm font-semibold text-text">
+                  {service.templateName || service.templateId}
+                </p>
+                <p className="mt-1 text-[11px] text-text-muted">
+                  {getTemplateMeta(service.templateType, service.templateName).runtimeLabel}
+                </p>
+              </SpotlightCard>
+              <SpotlightCard className="p-4">
+                <div className="mb-2 flex items-center gap-2 text-xs text-text-muted">
+                  <Globe className="h-4 w-4 text-primary" /> Environment
                 </div>
                 <p className="text-sm font-semibold capitalize text-text">{service.environment}</p>
-              </div>
-              <div className="p-4 rounded-2xl bg-surface border border-border">
-                <div className="flex items-center gap-2 text-xs text-text-muted mb-2">
-                  <Globe className="w-4 h-4 text-primary" /> AWS region
+              </SpotlightCard>
+              <SpotlightCard className="p-4">
+                <div className="mb-2 flex items-center gap-2 text-xs text-text-muted">
+                  <Globe className="h-4 w-4 text-primary" /> AWS region
                 </div>
-                <p className="text-sm font-mono font-semibold text-text">{service.region}</p>
-              </div>
+                <p className="font-mono text-sm font-semibold text-text">{service.region}</p>
+              </SpotlightCard>
               {getTemplateMeta(service.templateType, service.templateName).isApi ? (
-                <div className="p-4 rounded-2xl bg-surface border border-border">
-                  <div className="flex items-center gap-2 text-xs text-text-muted mb-2">
-                    <Server className="w-4 h-4 text-secondary" /> Compute &amp; DB
+                <SpotlightCard className="p-4">
+                  <div className="mb-2 flex items-center gap-2 text-xs text-text-muted">
+                    <Server className="h-4 w-4 text-primary" /> Compute &amp; DB
                   </div>
                   <p className="text-sm font-semibold text-text">
-                    {service.computeMode === 'ec2' ? `EC2 · ${service.ec2InstanceType ?? 'custom'}` : 'AWS Fargate'}
+                    {service.computeMode === 'ec2'
+                      ? `EC2 · ${service.ec2InstanceType ?? 'custom'}`
+                      : 'AWS Fargate'}
                   </p>
-                  <p className="mt-1 text-[11px] text-text-muted">
-                    {service.requestedVcpu} vCPU · {service.requestedMemoryGiB} GiB · {service.includeDatabase ? 'RDS' : 'Stateless'}
+                  <p className="mt-1 font-mono text-[11px] text-text-muted tabular-nums">
+                    {service.requestedVcpu} vCPU · {service.requestedMemoryGiB} GiB ·{' '}
+                    {service.includeDatabase ? 'RDS' : 'Stateless'}
                   </p>
-                </div>
+                </SpotlightCard>
               ) : (
-                <div className="p-4 rounded-2xl bg-surface border border-border">
-                  <div className="flex items-center gap-2 text-xs text-text-muted mb-2">
-                    <Globe className="w-4 h-4 text-secondary" /> Static hosting
+                <SpotlightCard className="p-4">
+                  <div className="mb-2 flex items-center gap-2 text-xs text-text-muted">
+                    <Globe className="h-4 w-4 text-primary" /> Static hosting
                   </div>
                   <p className="text-sm font-semibold text-text">S3 + CloudFront</p>
                   <p className="mt-1 font-mono text-[11px] text-text-muted">
                     {service.buildCommand || 'npm run build'} → {service.outputDirectory || 'dist'}/
                   </p>
-                </div>
+                </SpotlightCard>
               )}
             </div>
 
-            <div className="p-5 rounded-2xl bg-surface border border-border">
-              <h3 className="text-sm font-bold text-text">Service endpoint</h3>
+            <div className="rounded-2xl border border-border bg-surface p-5">
+              <h3 className="font-display text-sm font-bold text-text">Service endpoint</h3>
               {service.serviceEndpoint ? (
-                <a href={service.serviceEndpoint} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-2 break-all text-sm font-mono text-primary hover:underline">
-                  {service.serviceEndpoint}<ExternalLink className="w-4 h-4 shrink-0" />
+                <a
+                  href={service.serviceEndpoint}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2 inline-flex items-center gap-2 break-all font-mono text-sm text-primary hover:underline"
+                >
+                  {service.serviceEndpoint}
+                  <ExternalLink className="h-4 w-4 shrink-0" />
                 </a>
               ) : (
-                <p className="mt-2 text-xs text-text-muted">An endpoint will appear here after infrastructure provisioning completes.</p>
+                <p className="mt-2 text-xs text-text-muted">
+                  An endpoint will appear here after infrastructure provisioning completes.
+                </p>
               )}
             </div>
 
-            {/* Provisioning Snapshot */}
             {latestJob && (
               <div>
-                <h3 className="text-sm font-bold text-text mb-3">Provisioning Pipeline State</h3>
+                <h3 className="mb-3 font-display text-sm font-bold text-text">
+                  Provisioning Pipeline State
+                </h3>
                 {retryError && (
-                  <p role="alert" className="mb-3 rounded-xl border border-danger/20 bg-danger/10 px-3.5 py-2.5 text-xs text-danger">
+                  <p
+                    role="alert"
+                    className="mb-3 rounded-xl border border-danger/20 bg-danger/10 px-3.5 py-2.5 text-xs text-danger"
+                  >
                     {retryError}
                   </p>
                 )}
@@ -353,30 +421,43 @@ export const ServiceDetailPage: React.FC = () => {
                   onRetry={handleRetryJob}
                   serviceName={service.name}
                   isRetrying={retryJobMutation.isPending}
-                  mode={service.status === 'decommissioning' || service.status === 'decommissioned' ? 'decommission' : 'provision'}
+                  mode={
+                    service.status === 'decommissioning' || service.status === 'decommissioned'
+                      ? 'decommission'
+                      : 'provision'
+                  }
                 />
               </div>
             )}
           </div>
         )}
 
-        {/* ================= TAB 2: DEPLOYMENTS TIMELINE ================= */}
+        {/* TAB 2: DEPLOYMENTS */}
         {activeTab === 'deployments' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-text">CI/CD Deployment History</h3>
+                <h3 className="font-display text-base font-bold text-text">
+                  CI/CD Deployment History
+                </h3>
                 <p className="text-xs text-text-secondary">
                   Continuous integration runs synchronized via GitHub Actions webhook receiver
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setShowDeployModal(true)}
                 disabled={service.status !== 'active' || !service.repositoryUrl}
-                title={service.status !== 'active' ? 'Only active services can be deployed' : !service.repositoryUrl ? 'A GitHub repository is not connected yet' : undefined}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary text-white text-xs font-semibold rounded-xl hover:bg-primary-hover transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                title={
+                  service.status !== 'active'
+                    ? 'Only active services can be deployed'
+                    : !service.repositoryUrl
+                      ? 'A GitHub repository is not connected yet'
+                      : undefined
+                }
+                className="gpu-interactive inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Play className="w-3 h-3 fill-current" />
+                <Play className="h-3 w-3 fill-current" />
                 <span>Trigger Deployment</span>
               </button>
             </div>
@@ -398,8 +479,8 @@ export const ServiceDetailPage: React.FC = () => {
                     key: 'commitSha',
                     header: 'Commit SHA',
                     render: (d) => (
-                      <span className="font-mono text-xs flex items-center gap-1 text-primary">
-                        <GitCommit className="w-3.5 h-3.5" />
+                      <span className="flex items-center gap-1 font-mono text-xs text-primary">
+                        <GitCommit className="h-3.5 w-3.5" />
                         <span>{d.commitSha ? d.commitSha.substring(0, 7) : 'head'}</span>
                       </span>
                     ),
@@ -408,8 +489,8 @@ export const ServiceDetailPage: React.FC = () => {
                     key: 'branch',
                     header: 'Branch',
                     render: (d) => (
-                      <span className="inline-flex items-center gap-1 text-xs text-text font-mono bg-bg-secondary px-2 py-0.5 rounded">
-                        <GitBranch className="w-3 h-3 text-secondary" />
+                      <span className="inline-flex items-center gap-1 rounded bg-bg-secondary px-2 py-0.5 font-mono text-xs text-text">
+                        <GitBranch className="h-3 w-3 text-primary" />
                         <span>{d.branch}</span>
                       </span>
                     ),
@@ -422,8 +503,11 @@ export const ServiceDetailPage: React.FC = () => {
                   {
                     key: 'startedAt',
                     header: 'Started At',
-                    render: (d) =>
-                      d.startedAt ? new Date(d.startedAt).toLocaleString() : 'Pending',
+                    render: (d) => (
+                      <span className="font-mono text-xs tabular-nums">
+                        {d.startedAt ? new Date(d.startedAt).toLocaleString() : 'Pending'}
+                      </span>
+                    ),
                   },
                   {
                     key: 'duration',
@@ -431,9 +515,10 @@ export const ServiceDetailPage: React.FC = () => {
                     render: (d) => {
                       if (!d.startedAt || !d.completedAt) return '-';
                       const sec = Math.round(
-                        (new Date(d.completedAt).getTime() - new Date(d.startedAt).getTime()) / 1000,
+                        (new Date(d.completedAt).getTime() - new Date(d.startedAt).getTime()) /
+                          1000,
                       );
-                      return `${sec}s`;
+                      return <span className="font-mono text-xs tabular-nums">{sec}s</span>;
                     },
                   },
                 ]}
@@ -442,11 +527,13 @@ export const ServiceDetailPage: React.FC = () => {
           </div>
         )}
 
-        {/* ================= TAB 3: PROVISIONING JOBS ================= */}
+        {/* TAB 3: PROVISIONING JOBS */}
         {activeTab === 'jobs' && (
           <div className="space-y-4">
             <div>
-              <h3 className="text-base font-bold text-text">Terraform Provisioning Jobs</h3>
+              <h3 className="font-display text-base font-bold text-text">
+                Terraform Provisioning Jobs
+              </h3>
               <p className="text-xs text-text-secondary">
                 Execution records from the asynchronous BullMQ provisioning queue
               </p>
@@ -470,7 +557,11 @@ export const ServiceDetailPage: React.FC = () => {
                     onRetry={handleRetryJob}
                     serviceName={service.name}
                     isRetrying={retryJobMutation.isPending}
-                    mode={service.status === 'decommissioning' || service.status === 'decommissioned' ? 'decommission' : 'provision'}
+                    mode={
+                      service.status === 'decommissioning' || service.status === 'decommissioned'
+                        ? 'decommission'
+                        : 'provision'
+                    }
                   />
                 )}
 
@@ -481,7 +572,9 @@ export const ServiceDetailPage: React.FC = () => {
                     {
                       key: 'id',
                       header: 'Job Run ID',
-                      render: (j) => <span className="font-mono text-xs">{j.id.substring(0, 8)}...</span>,
+                      render: (j) => (
+                        <span className="font-mono text-xs">{j.id.substring(0, 8)}...</span>
+                      ),
                     },
                     {
                       key: 'status',
@@ -491,19 +584,27 @@ export const ServiceDetailPage: React.FC = () => {
                     {
                       key: 'workspace',
                       header: 'Workspace',
-                      render: (j) => <span className="font-mono text-xs">{j.terraformWorkspace}</span>,
+                      render: (j) => (
+                        <span className="font-mono text-xs">{j.terraformWorkspace}</span>
+                      ),
                     },
                     {
                       key: 'startedAt',
                       header: 'Started',
-                      render: (j) =>
-                        j.startedAt ? new Date(j.startedAt).toLocaleTimeString() : 'Queued',
+                      render: (j) => (
+                        <span className="font-mono text-xs tabular-nums">
+                          {j.startedAt ? new Date(j.startedAt).toLocaleTimeString() : 'Queued'}
+                        </span>
+                      ),
                     },
                     {
                       key: 'completedAt',
                       header: 'Completed',
-                      render: (j) =>
-                        j.completedAt ? new Date(j.completedAt).toLocaleTimeString() : '-',
+                      render: (j) => (
+                        <span className="font-mono text-xs tabular-nums">
+                          {j.completedAt ? new Date(j.completedAt).toLocaleTimeString() : '-'}
+                        </span>
+                      ),
                     },
                   ]}
                 />
@@ -512,11 +613,13 @@ export const ServiceDetailPage: React.FC = () => {
           </div>
         )}
 
-        {/* ================= TAB 4: ACTIVITY LOG ================= */}
+        {/* TAB 4: ACTIVITY LOG */}
         {activeTab === 'activity' && (
           <div className="space-y-4">
             <div>
-              <h3 className="text-base font-bold text-text">Service Activity & Audit Trail</h3>
+              <h3 className="font-display text-base font-bold text-text">
+                Service Activity &amp; Audit Trail
+              </h3>
               <p className="text-xs text-text-secondary">
                 Immutable append-only lifecycle events recorded for this service, its provisioning jobs, and deployments
               </p>
@@ -548,7 +651,7 @@ export const ServiceDetailPage: React.FC = () => {
                     header: 'Resource',
                     sortable: true,
                     render: (entry) => (
-                      <span className="text-xs text-text-secondary capitalize">
+                      <span className="text-xs capitalize text-text-secondary">
                         {entry.resourceType.replace('_', ' ')}
                       </span>
                     ),
@@ -562,7 +665,7 @@ export const ServiceDetailPage: React.FC = () => {
                         .map(([k, v]) => `${k}: ${String(v)}`)
                         .join(' · ');
                       return (
-                        <span className="font-mono text-[11px] text-text-muted break-all">
+                        <span className="break-all font-mono text-[11px] text-text-muted">
                           {summary || '—'}
                         </span>
                       );
@@ -573,7 +676,7 @@ export const ServiceDetailPage: React.FC = () => {
                     header: 'Timestamp',
                     sortable: true,
                     render: (entry) => (
-                      <span className="text-xs text-text-secondary">
+                      <span className="font-mono text-xs text-text-secondary tabular-nums">
                         {new Date(entry.createdAt).toLocaleString()}
                       </span>
                     ),
@@ -584,60 +687,72 @@ export const ServiceDetailPage: React.FC = () => {
           </div>
         )}
 
-        {/* ================= TAB 5: CONFIGURATION ================= */}
+        {/* TAB 5: CONFIGURATION */}
         {activeTab === 'config' && (
           <div className="space-y-4">
-            <h3 className="text-base font-bold text-text">Service Metadata & Policies</h3>
-            <div className="bg-surface border border-border rounded-2xl p-6 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-mono">
-                <div className="p-3 bg-bg-secondary rounded-xl">
-                  <span className="text-text-muted block text-[11px] mb-1">SERVICE_UUID</span>
-                  <span className="text-text font-bold">{service.id}</span>
+            <h3 className="font-display text-base font-bold text-text">
+              Service Metadata &amp; Policies
+            </h3>
+            <div className="space-y-4 rounded-2xl border border-border bg-surface p-6">
+              <div className="grid grid-cols-1 gap-4 font-mono text-xs sm:grid-cols-2">
+                <div className="rounded-xl bg-bg-secondary p-3">
+                  <span className="mb-1 block text-[11px] text-text-muted">SERVICE_UUID</span>
+                  <span className="font-bold text-text">{service.id}</span>
                 </div>
-                <div className="p-3 bg-bg-secondary rounded-xl">
-                  <span className="text-text-muted block text-[11px] mb-1">ACCOUNT_UUID</span>
-                  <span className="text-text font-bold">{service.ownerId}</span>
+                <div className="rounded-xl bg-bg-secondary p-3">
+                  <span className="mb-1 block text-[11px] text-text-muted">ACCOUNT_UUID</span>
+                  <span className="font-bold text-text">{service.ownerId}</span>
                 </div>
-                <div className="p-3 bg-bg-secondary rounded-xl">
-                  <span className="text-text-muted block text-[11px] mb-1">AWS_REGION</span>
-                  <span className="text-secondary font-bold">{service.region}</span>
+                <div className="rounded-xl bg-bg-secondary p-3">
+                  <span className="mb-1 block text-[11px] text-text-muted">AWS_REGION</span>
+                  <span className="font-bold text-primary">{service.region}</span>
                 </div>
-                <div className="p-3 bg-bg-secondary rounded-xl">
-                  <span className="text-text-muted block text-[11px] mb-1">TAG_MANAGED_BY</span>
-                  <span className="text-emerald-400 font-bold">scape</span>
+                <div className="rounded-xl bg-bg-secondary p-3">
+                  <span className="mb-1 block text-[11px] text-text-muted">TAG_MANAGED_BY</span>
+                  <span className="font-bold text-emerald-400">scape</span>
                 </div>
-                <div className="p-3 bg-bg-secondary rounded-xl">
-                  <span className="text-text-muted block text-[11px] mb-1">TECH_TEMPLATE</span>
-                  <span className="text-text font-bold">
-                    {getTemplateMeta(service.templateType, service.templateName).type} ({getTemplateMeta(service.templateType, service.templateName).runtimeLabel})
+                <div className="rounded-xl bg-bg-secondary p-3">
+                  <span className="mb-1 block text-[11px] text-text-muted">TECH_TEMPLATE</span>
+                  <span className="font-bold text-text">
+                    {getTemplateMeta(service.templateType, service.templateName).type} (
+                    {getTemplateMeta(service.templateType, service.templateName).runtimeLabel})
                   </span>
                 </div>
                 {getTemplateMeta(service.templateType, service.templateName).isApi ? (
                   <>
-                    <div className="p-3 bg-bg-secondary rounded-xl">
-                      <span className="text-text-muted block text-[11px] mb-1">CONTAINER_ENDPOINT</span>
-                      <span className="text-text font-bold">:{service.containerPort ?? 3000} · {service.healthCheckPath ?? '/health'}</span>
+                    <div className="rounded-xl bg-bg-secondary p-3">
+                      <span className="mb-1 block text-[11px] text-text-muted">
+                        CONTAINER_ENDPOINT
+                      </span>
+                      <span className="font-bold text-text">
+                        :{service.containerPort ?? 3000} · {service.healthCheckPath ?? '/health'}
+                      </span>
                     </div>
-                    <div className="p-3 bg-bg-secondary rounded-xl">
-                      <span className="text-text-muted block text-[11px] mb-1">DATABASE_TIER</span>
-                      <span className="text-text font-bold">{service.includeDatabase ? 'RDS PostgreSQL (db.t3.micro)' : 'Stateless (No RDS)'}</span>
+                    <div className="rounded-xl bg-bg-secondary p-3">
+                      <span className="mb-1 block text-[11px] text-text-muted">DATABASE_TIER</span>
+                      <span className="font-bold text-text">
+                        {service.includeDatabase ? 'RDS PostgreSQL (db.t3.micro)' : 'Stateless (No RDS)'}
+                      </span>
                     </div>
                   </>
                 ) : (
-                  <div className="p-3 bg-bg-secondary rounded-xl">
-                    <span className="text-text-muted block text-[11px] mb-1">STATIC_BUILD</span>
-                    <span className="text-text font-bold">{service.buildCommand || 'npm run build'} → {service.outputDirectory || 'dist'}/</span>
+                  <div className="rounded-xl bg-bg-secondary p-3">
+                    <span className="mb-1 block text-[11px] text-text-muted">STATIC_BUILD</span>
+                    <span className="font-bold text-text">
+                      {service.buildCommand || 'npm run build'} → {service.outputDirectory || 'dist'}/
+                    </span>
                   </div>
                 )}
               </div>
 
-              <div className="pt-4 border-t border-border/80 space-y-2">
-                <h4 className="text-xs font-bold text-text flex items-center gap-1.5">
-                  <Code className="w-3.5 h-3.5 text-primary" />
+              <div className="space-y-2 border-t border-border/80 pt-4">
+                <h4 className="flex items-center gap-1.5 text-xs font-bold text-text">
+                  <Code className="h-3.5 w-3.5 text-primary" />
                   <span>Generated CI/CD Workflow Location</span>
                 </h4>
-                <div className="p-3 bg-bg-secondary rounded-xl font-mono text-xs text-text-secondary">
-                  .github/workflows/deploy.yml — {getTemplateMeta(service.templateType, service.templateName).pipelineSummary}
+                <div className="rounded-xl bg-bg-secondary p-3 font-mono text-xs text-text-secondary">
+                  .github/workflows/deploy.yml —{' '}
+                  {getTemplateMeta(service.templateType, service.templateName).pipelineSummary}
                 </div>
               </div>
             </div>
@@ -646,30 +761,44 @@ export const ServiceDetailPage: React.FC = () => {
 
         {/* Trigger Deployment Modal */}
         {showDeployModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
             <form
               onSubmit={handleTriggerDeploy}
-              className="bg-surface border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+              className="w-full max-w-md space-y-4 rounded-2xl border border-border bg-surface p-6 shadow-2xl"
             >
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
-                  <Play className="w-5 h-5 fill-current" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/20 bg-primary-light text-primary">
+                  <Play className="h-5 w-5 fill-current" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-text">Trigger Deployment</h3>
-                  <p className="text-xs text-text-secondary">Execute automated GitHub Actions pipeline</p>
+                  <h3 className="font-display text-base font-bold text-text">Trigger Deployment</h3>
+                  <p className="text-xs text-text-secondary">
+                    Execute automated GitHub Actions pipeline
+                  </p>
                 </div>
               </div>
 
               <div className="space-y-3 pt-2">
                 <div>
-                  <label className="block text-xs font-semibold text-text mb-1">Deployment branch</label>
-                  <div className="w-full px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text font-mono">main</div>
-                  <p className="mt-2 text-[11px] text-text-muted">GitHub Actions will deploy the latest commit on the main branch.</p>
+                  <label className="mb-1 block text-xs font-semibold text-text">
+                    Deployment branch
+                  </label>
+                  <div className="w-full rounded-xl border border-border bg-bg-secondary px-3 py-2 font-mono text-xs text-text">
+                    main
+                  </div>
+                  <p className="mt-2 text-[11px] text-text-muted">
+                    GitHub Actions will deploy the latest commit on the main branch.
+                  </p>
                 </div>
                 {createDeploymentMutation.isError && (
-                  <p role="alert" className="rounded-lg border border-danger/20 bg-danger/10 px-3 py-2 text-xs text-danger">
-                    {getApiErrorMessage(createDeploymentMutation.error, 'Could not start the deployment. Check the GitHub Actions integration and try again.')}
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-danger/20 bg-danger/10 px-3 py-2 text-xs text-danger"
+                  >
+                    {getApiErrorMessage(
+                      createDeploymentMutation.error,
+                      'Could not start the deployment. Check the GitHub Actions integration and try again.',
+                    )}
                   </p>
                 )}
               </div>
@@ -678,14 +807,14 @@ export const ServiceDetailPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowDeployModal(false)}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl border border-border hover:bg-bg-secondary text-text transition-colors cursor-pointer"
+                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-text transition-colors hover:bg-bg-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createDeploymentMutation.isPending}
-                  className="px-4 py-2 text-xs font-bold rounded-xl bg-primary hover:bg-primary-hover text-white transition-all shadow-md cursor-pointer disabled:opacity-50"
+                  className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-md transition-all hover:bg-primary-hover disabled:opacity-50"
                 >
                   {createDeploymentMutation.isPending ? 'Queuing...' : 'Launch Deployment'}
                 </button>
@@ -696,37 +825,42 @@ export const ServiceDetailPage: React.FC = () => {
 
         {/* Decommission Modal */}
         {showDecommissionModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-surface border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-              <div className="w-12 h-12 rounded-xl bg-danger/10 border border-danger/20 flex items-center justify-center text-danger">
-                <Trash2 className="w-6 h-6" />
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-md space-y-4 rounded-2xl border border-border bg-surface p-6 shadow-2xl">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-danger/20 bg-danger/10 text-danger">
+                <Trash2 className="h-6 w-6" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-text">Decommission Service?</h3>
-                <p className="text-xs text-text-secondary mt-1 leading-normal">
+                <h3 className="font-display text-lg font-bold text-text">Decommission Service?</h3>
+                <p className="mt-1 text-xs leading-normal text-text-secondary">
                   Are you sure you want to decommission{' '}
-                  <span className="font-semibold text-text">"{service.name}"</span>? Associated cloud
-                  infrastructure will be terminated.
+                  <span className="font-semibold text-text">"{service.name}"</span>? Associated
+                  cloud infrastructure will be terminated.
                 </p>
               </div>
 
               {decommissionError && (
-                <p role="alert" className="rounded-xl border border-danger/20 bg-danger/10 px-3 py-2 text-xs text-danger">
+                <p
+                  role="alert"
+                  className="rounded-xl border border-danger/20 bg-danger/10 px-3 py-2 text-xs text-danger"
+                >
                   {decommissionError}
                 </p>
               )}
 
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button
+                  type="button"
                   onClick={() => setShowDecommissionModal(false)}
-                  className="px-4 py-2 text-xs font-medium rounded-xl border border-border hover:bg-bg-secondary transition-colors cursor-pointer"
+                  className="rounded-xl border border-border px-4 py-2 text-xs font-medium transition-colors hover:bg-bg-secondary"
                 >
                   Cancel
                 </button>
                 <button
+                  type="button"
                   onClick={handleDecommission}
                   disabled={deleteServiceMutation.isPending}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-danger hover:bg-danger/90 text-white transition-all cursor-pointer shadow-md disabled:opacity-50"
+                  className="rounded-xl bg-danger px-4 py-2 text-xs font-semibold text-white shadow-md transition-all hover:bg-danger/90 disabled:opacity-50"
                 >
                   {deleteServiceMutation.isPending ? 'Decommissioning...' : 'Yes, Decommission'}
                 </button>

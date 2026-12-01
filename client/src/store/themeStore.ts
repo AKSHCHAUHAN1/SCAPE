@@ -55,6 +55,26 @@ export function applyThemeToDocument(resolved: ResolvedTheme, disableTransitions
   root.style.colorScheme = resolved;
 }
 
+function applyThemeWithViewTransition(resolved: ResolvedTheme): void {
+  if (typeof document === 'undefined') return;
+  const docWithTransition = document as Document & {
+    startViewTransition?: (updateCallback: () => void) => { finished?: Promise<void> };
+  };
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (typeof docWithTransition.startViewTransition === 'function' && !prefersReduced) {
+    docWithTransition.startViewTransition(() => {
+      applyThemeToDocument(resolved, false);
+    });
+    return;
+  }
+
+  applyThemeToDocument(resolved, true);
+}
+
 interface ThemeState {
   preference: ThemePreference;
   resolvedTheme: ResolvedTheme;
@@ -72,7 +92,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   setTheme: (preference) => {
     const resolvedTheme = resolveTheme(preference);
     writeStoredPreference(preference);
-    applyThemeToDocument(resolvedTheme, true);
+    applyThemeWithViewTransition(resolvedTheme);
     set({ preference, resolvedTheme });
   },
 
@@ -94,9 +114,9 @@ export function hydrateTheme(): void {
   useThemeStore.setState({ resolvedTheme });
 
   if (
-    !mediaListenerAttached
-    && typeof window !== 'undefined'
-    && typeof window.matchMedia === 'function'
+    !mediaListenerAttached &&
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function'
   ) {
     mediaListenerAttached = true;
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');

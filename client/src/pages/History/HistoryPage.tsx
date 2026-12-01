@@ -3,6 +3,13 @@ import { Link } from 'react-router-dom';
 import { Layout } from '../../components/layout/Layout.js';
 import { StatusBadge } from '../../components/ui/StatusBadge.js';
 import { EmptyState } from '../../components/ui/EmptyState.js';
+import {
+  AnimatedNumber,
+  RevealHeading,
+  SpotlightCard,
+  StaggerGrid,
+  StaggerItem,
+} from '../../components/ui/MotionPrimitives.js';
 import { useServices } from '../../hooks/useServices.js';
 import { useCostSummary } from '../../hooks/useCosts.js';
 import {
@@ -56,7 +63,12 @@ function getArchivedTimestamp(service: Service): number {
 }
 
 export const HistoryPage: React.FC = () => {
-  const { data: services = [], isLoading: servicesLoading, error: servicesError, refetch } = useServices();
+  const {
+    data: services = [],
+    isLoading: servicesLoading,
+    error: servicesError,
+    refetch,
+  } = useServices();
   const { data: costSummary } = useCostSummary();
   const { data: accountAuditLogs = [], isLoading: accountAuditLoading } = useAccountAuditLogs(50);
 
@@ -84,8 +96,7 @@ export const HistoryPage: React.FC = () => {
         s.name.toLowerCase().includes(q) ||
         s.region.toLowerCase().includes(q) ||
         meta.runtimeLabel.toLowerCase().includes(q);
-      const matchesTemplate =
-        templateFilter === 'ALL' || meta.type === templateFilter;
+      const matchesTemplate = templateFilter === 'ALL' || meta.type === templateFilter;
       return matchesSearch && matchesTemplate;
     });
   }, [decommissionedServices, searchTerm, templateFilter]);
@@ -105,10 +116,14 @@ export const HistoryPage: React.FC = () => {
     [filteredArchived, selectedServiceId],
   );
 
-  const { data: deployments = [], isLoading: deploymentsLoading } = useServiceDeployments(selectedService?.id);
+  const { data: deployments = [], isLoading: deploymentsLoading } = useServiceDeployments(
+    selectedService?.id,
+  );
   const { data: jobs = [], isLoading: jobsLoading } = useServiceJobs(selectedService?.id);
   const { data: serviceCosts, isLoading: costsLoading } = useServiceCosts(selectedService?.id);
-  const { data: serviceAuditLogs = [], isLoading: serviceAuditLoading } = useServiceAuditLogs(selectedService?.id);
+  const { data: serviceAuditLogs = [], isLoading: serviceAuditLoading } = useServiceAuditLogs(
+    selectedService?.id,
+  );
 
   const archivedCostMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -146,16 +161,17 @@ export const HistoryPage: React.FC = () => {
     <Layout>
       <div className="space-y-6 pb-12">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/20 text-primary">
-              <History className="w-5 h-5" />
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div className="flex items-start gap-3">
+            <div className="mt-0.5 rounded-xl border border-primary/20 bg-primary-light p-2.5 text-primary">
+              <History className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-text">
+              <p className="page-eyebrow mb-1">Retained audit &amp; billing</p>
+              <RevealHeading className="font-display text-2xl font-extrabold tracking-[-0.035em] text-text sm:text-[28px]">
                 Service History &amp; Archives
-              </h1>
-              <p className="text-xs text-text-secondary mt-0.5">
+              </RevealHeading>
+              <p className="mt-0.5 text-xs text-text-secondary">
                 Retained deployments, provisioning logs, AWS costs, and lifecycle events for decommissioned services
               </p>
             </div>
@@ -163,78 +179,92 @@ export const HistoryPage: React.FC = () => {
 
           <Link
             to="/dashboard"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-surface hover:bg-bg-secondary text-xs font-semibold text-text transition-colors self-start sm:self-auto"
+            className="gpu-interactive inline-flex items-center gap-1.5 self-start rounded-xl border border-border bg-surface px-3.5 py-2 text-xs font-semibold text-text hover:bg-bg-secondary sm:self-auto"
           >
             <span>Back to Live Dashboard</span>
-            <ExternalLink className="w-3.5 h-3.5 text-primary" />
+            <ExternalLink className="h-3.5 w-3.5 text-primary" />
           </Link>
         </div>
 
         {/* Top KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 rounded-2xl bg-surface border border-border shadow-md shadow-black/10">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-text-muted">Decommissioned</span>
-              <Archive className="w-4 h-4 text-text-secondary" />
-            </div>
-            <p className="text-2xl font-extrabold text-text mt-2">
-              {servicesLoading ? '—' : decommissionedServices.length}
-            </p>
-            <span className="text-[11px] text-text-muted">Archived services retained</span>
-          </div>
+        <StaggerGrid className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <StaggerItem>
+            <SpotlightCard className="p-4 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-text-muted">Decommissioned</span>
+                <Archive className="h-4 w-4 text-text-secondary" />
+              </div>
+              <p className="mt-2 font-mono text-2xl font-extrabold text-text tabular-nums">
+                {servicesLoading ? '—' : <AnimatedNumber value={decommissionedServices.length} />}
+              </p>
+              <span className="text-[11px] text-text-muted">Archived services retained</span>
+            </SpotlightCard>
+          </StaggerItem>
 
-          <div className="p-4 rounded-2xl bg-surface border border-border shadow-md shadow-black/10">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-text-muted">Archived AWS Cost</span>
-              <DollarSign className="w-4 h-4 text-emerald-400" />
-            </div>
-            <p className="text-2xl font-extrabold text-emerald-400 mt-2">
-              {totalArchivedUsd == null ? '—' : `$${totalArchivedUsd.toFixed(2)}`}
-            </p>
-            <span className="text-[11px] text-text-muted">
-              {totalArchivedUsd == null ? 'No AWS spend reported yet' : 'AWS-reported lifetime total'}
-            </span>
-          </div>
+          <StaggerItem>
+            <SpotlightCard className="p-4 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-text-muted">Archived AWS Cost</span>
+                <DollarSign className="h-4 w-4 text-emerald-400" />
+              </div>
+              <p className="mt-2 font-mono text-2xl font-extrabold text-emerald-400 tabular-nums">
+                {totalArchivedUsd == null ? (
+                  '—'
+                ) : (
+                  <AnimatedNumber value={totalArchivedUsd} decimals={2} prefix="$" />
+                )}
+              </p>
+              <span className="text-[11px] text-text-muted">
+                {totalArchivedUsd == null
+                  ? 'No AWS spend reported yet'
+                  : 'AWS-reported lifetime total'}
+              </span>
+            </SpotlightCard>
+          </StaggerItem>
 
-          <div className="p-4 rounded-2xl bg-surface border border-border shadow-md shadow-black/10">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-text-muted">Selected Deployments</span>
-              <GitBranch className="w-4 h-4 text-secondary" />
-            </div>
-            <p className="text-2xl font-extrabold text-secondary mt-2">
-              {selectedService ? deployments.length : '—'}
-            </p>
-            <span className="text-[11px] text-text-muted truncate block">
-              {selectedService ? selectedService.name : 'Select an archived service'}
-            </span>
-          </div>
+          <StaggerItem>
+            <SpotlightCard className="p-4 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-text-muted">Selected Deployments</span>
+                <GitBranch className="h-4 w-4 text-primary" />
+              </div>
+              <p className="mt-2 font-mono text-2xl font-extrabold text-primary tabular-nums">
+                {selectedService ? <AnimatedNumber value={deployments.length} /> : '—'}
+              </p>
+              <span className="block truncate text-[11px] text-text-muted">
+                {selectedService ? selectedService.name : 'Select an archived service'}
+              </span>
+            </SpotlightCard>
+          </StaggerItem>
 
-          <div className="p-4 rounded-2xl bg-surface border border-border shadow-md shadow-black/10">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-text-muted">Archive Events</span>
-              <Activity className="w-4 h-4 text-primary" />
-            </div>
-            <p className="text-2xl font-extrabold text-primary mt-2">
-              {accountAuditLoading ? '—' : visibleAccountLogs.length}
-            </p>
-            <span className="text-[11px] text-text-muted">Owner-scoped audit entries</span>
-          </div>
-        </div>
+          <StaggerItem>
+            <SpotlightCard className="p-4 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-text-muted">Archive Events</span>
+                <Activity className="h-4 w-4 text-primary" />
+              </div>
+              <p className="mt-2 font-mono text-2xl font-extrabold text-primary tabular-nums">
+                {accountAuditLoading ? '—' : <AnimatedNumber value={visibleAccountLogs.length} />}
+              </p>
+              <span className="text-[11px] text-text-muted">Owner-scoped audit entries</span>
+            </SpotlightCard>
+          </StaggerItem>
+        </StaggerGrid>
 
         {/* Search & Template Filter */}
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-surface border border-border">
+        <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-4 md:flex-row">
           <div className="relative w-full md:w-80">
-            <Search className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search decommissioned service, region, template..."
-              className="w-full pl-9 pr-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text placeholder:text-text-muted focus:outline-none focus:border-primary transition-colors"
+              className="w-full rounded-xl border border-border bg-bg-secondary py-2 pl-9 pr-3 text-xs text-text placeholder:text-text-muted transition-colors focus:border-primary focus:outline-none"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto pb-1 md:pb-0">
+          <div className="flex w-full items-center gap-1.5 overflow-x-auto pb-1 md:w-auto md:pb-0">
             {[
               { id: 'ALL', label: 'All Templates' },
               { id: 'python-api', label: 'Python FastAPI' },
@@ -244,11 +274,12 @@ export const HistoryPage: React.FC = () => {
             ].map((item) => (
               <button
                 key={item.id}
+                type="button"
                 onClick={() => setTemplateFilter(item.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all whitespace-nowrap cursor-pointer ${
+                className={`gpu-interactive whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-medium ${
                   templateFilter === item.id
-                    ? 'bg-primary text-white shadow-sm shadow-primary/30'
-                    : 'bg-bg-secondary text-text-muted hover:text-text hover:bg-bg-tertiary'
+                    ? 'bg-primary text-white shadow-sm shadow-primary/25'
+                    : 'bg-bg-secondary text-text-muted hover:bg-bg-tertiary hover:text-text'
                 }`}
               >
                 {item.label}
@@ -269,6 +300,7 @@ export const HistoryPage: React.FC = () => {
               </p>
             </div>
             <button
+              type="button"
               onClick={() => refetch()}
               className="self-start rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-bg-secondary sm:self-auto"
             >
@@ -278,9 +310,9 @@ export const HistoryPage: React.FC = () => {
         )}
 
         {servicesLoading ? (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-pulse">
-            <div className="lg:col-span-4 h-72 rounded-2xl bg-surface border border-border" />
-            <div className="lg:col-span-8 h-72 rounded-2xl bg-surface border border-border" />
+          <div className="grid animate-pulse grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="skeleton-shimmer h-72 rounded-2xl border border-border bg-surface lg:col-span-4" />
+            <div className="skeleton-shimmer h-72 rounded-2xl border border-border bg-surface lg:col-span-8" />
           </div>
         ) : decommissionedServices.length === 0 ? (
           <EmptyState
@@ -291,21 +323,20 @@ export const HistoryPage: React.FC = () => {
             actionHref="/services"
           />
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left Sidebar: Archived Services */}
-            <div className="lg:col-span-4 bg-surface border border-border rounded-2xl p-4 space-y-3">
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+            <div className="space-y-3 rounded-2xl border border-border bg-surface p-4 lg:col-span-4">
               <div className="flex items-center justify-between px-1">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-text-muted">
                   Archived Services ({filteredArchived.length})
                 </h2>
               </div>
 
               {filteredArchived.length === 0 ? (
-                <p className="text-xs text-text-muted py-6 text-center">
+                <p className="py-6 text-center text-xs text-text-muted">
                   No decommissioned services match your filter.
                 </p>
               ) : (
-                <div className="space-y-2 max-h-[540px] overflow-y-auto pr-1">
+                <div className="max-h-[540px] space-y-2 overflow-y-auto pr-1">
                   {filteredArchived.map((svc) => {
                     const meta = getTemplateMeta(svc.templateType, svc.templateName);
                     const isSelected = svc.id === selectedService?.id;
@@ -315,28 +346,28 @@ export const HistoryPage: React.FC = () => {
                         key={svc.id}
                         type="button"
                         onClick={() => setSelectedServiceId(svc.id)}
-                        className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                        className={`w-full rounded-xl border p-3.5 text-left transition-all ${
                           isSelected
-                            ? 'bg-primary/8 border-primary/40 shadow-sm'
-                            : 'bg-bg-secondary/50 border-border/70 hover:border-border hover:bg-bg-secondary'
+                            ? 'border-primary/45 bg-primary-light/40 shadow-xs'
+                            : 'border-border/70 bg-bg-secondary/50 hover:border-border hover:bg-bg-secondary'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="text-sm font-bold text-text truncate">{svc.name}</p>
-                            <p className="text-[11px] text-text-secondary truncate mt-0.5">
+                            <p className="truncate text-sm font-bold text-text">{svc.name}</p>
+                            <p className="mt-0.5 truncate text-[11px] text-text-secondary">
                               {meta.runtimeLabel}
                             </p>
                           </div>
                           <StatusBadge status={svc.status} size="sm" />
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 mt-2.5 text-[11px] text-text-muted">
+                        <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-text-muted">
                           <span className="inline-flex items-center gap-1 font-mono">
-                            <Globe className="w-3 h-3" />
+                            <Globe className="h-3 w-3" />
                             {svc.region}
                           </span>
-                          <span>
+                          <span className="font-mono tabular-nums">
                             {svc.infrastructureDecommissionedAt
                               ? `Ended ${new Date(svc.infrastructureDecommissionedAt).toLocaleDateString()}`
                               : `Updated ${new Date(svc.updatedAt).toLocaleDateString()}`}
@@ -344,9 +375,9 @@ export const HistoryPage: React.FC = () => {
                         </div>
 
                         {svcUsd !== undefined && (
-                          <div className="mt-2 pt-2 border-t border-border/50 flex items-center justify-between text-[11px]">
+                          <div className="mt-2 flex items-center justify-between border-t border-border/50 pt-2 text-[11px]">
                             <span className="text-text-muted">AWS Spend</span>
-                            <span className="font-mono font-semibold text-emerald-400">
+                            <span className="font-mono font-semibold text-emerald-400 tabular-nums">
                               ${svcUsd.toFixed(2)}
                             </span>
                           </div>
@@ -358,29 +389,29 @@ export const HistoryPage: React.FC = () => {
               )}
             </div>
 
-            {/* Right Panel: Selected Service Archive Details */}
-            <div className="lg:col-span-8 bg-surface border border-border rounded-2xl p-6 space-y-6">
+            <div className="space-y-6 rounded-2xl border border-border bg-surface p-6 lg:col-span-8">
               {selectedService && selectedMeta ? (
                 <>
-                  {/* Service Header */}
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-border pb-5">
-                    <div className="space-y-1.5 min-w-0">
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        <h2 className="text-xl font-bold text-text">{selectedService.name}</h2>
+                  <div className="flex flex-col justify-between gap-4 border-b border-border pb-5 sm:flex-row sm:items-start">
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <h2 className="font-display text-xl font-bold text-text">
+                          {selectedService.name}
+                        </h2>
                         <StatusBadge status={selectedService.status} />
-                        <span className="px-2 py-0.5 rounded-lg bg-bg-secondary border border-border text-[11px] font-medium text-text-secondary">
+                        <span className="rounded-lg border border-border bg-bg-secondary px-2 py-0.5 text-[11px] font-medium text-text-secondary">
                           {selectedMeta.runtimeLabel}
                         </span>
                       </div>
 
-                      <div className="flex items-center flex-wrap gap-x-4 gap-y-1 text-xs text-text-muted">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-muted">
                         <span className="inline-flex items-center gap-1 font-mono">
-                          <Globe className="w-3.5 h-3.5" />
+                          <Globe className="h-3.5 w-3.5" />
                           {selectedService.region}
                         </span>
                         <span className="capitalize">{selectedService.environment}</span>
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5" />
+                        <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                          <Clock className="h-3.5 w-3.5" />
                           Runtime: {formatRuntimeDuration(selectedService)}
                         </span>
                       </div>
@@ -390,34 +421,34 @@ export const HistoryPage: React.FC = () => {
                           href={selectedService.repositoryUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 text-xs font-mono text-primary hover:underline pt-1"
+                          className="inline-flex items-center gap-1.5 pt-1 font-mono text-xs text-primary hover:underline"
                         >
-                          <ExternalLink className="w-3.5 h-3.5" />
+                          <ExternalLink className="h-3.5 w-3.5" />
                           <span>{selectedService.repositoryUrl}</span>
                         </a>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex shrink-0 items-center gap-2">
                       <Link
                         to={`/services/${selectedService.id}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-bg-secondary hover:bg-bg-tertiary text-xs font-semibold text-text transition-colors"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-bg-secondary px-3 py-1.5 text-xs font-semibold text-text transition-colors hover:bg-bg-tertiary"
                       >
-                        <Server className="w-3.5 h-3.5 text-primary" />
+                        <Server className="h-3.5 w-3.5 text-primary" />
                         <span>Full Page</span>
                       </Link>
                       <Link
                         to={`/services/${selectedService.id}/costs`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-bg-secondary hover:bg-bg-tertiary text-xs font-semibold text-text transition-colors"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-bg-secondary px-3 py-1.5 text-xs font-semibold text-text transition-colors hover:bg-bg-tertiary"
                       >
-                        <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
+                        <DollarSign className="h-3.5 w-3.5 text-emerald-400" />
                         <span>Costs</span>
                       </Link>
                     </div>
                   </div>
 
                   {/* Inspector Tabs */}
-                  <div className="border-b border-border flex items-center gap-4 text-xs font-semibold overflow-x-auto">
+                  <div className="flex items-center gap-4 overflow-x-auto border-b border-border text-xs font-semibold">
                     {(
                       [
                         { id: 'deployments', label: `Deployments (${deployments.length})`, icon: GitBranch },
@@ -434,30 +465,29 @@ export const HistoryPage: React.FC = () => {
                           key={tab.id}
                           type="button"
                           onClick={() => setActiveTab(tab.id)}
-                          className={`flex items-center gap-1.5 pb-3 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+                          className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 pb-3 transition-colors ${
                             active
                               ? 'border-primary text-primary'
                               : 'border-transparent text-text-muted hover:text-text'
                           }`}
                         >
-                          <Icon className="w-3.5 h-3.5" />
+                          <Icon className="h-3.5 w-3.5" />
                           <span>{tab.label}</span>
                         </button>
                       );
                     })}
                   </div>
 
-                  {/* TAB: Deployments */}
                   {activeTab === 'deployments' && (
                     <div className="space-y-3">
                       {deploymentsLoading ? (
-                        <div className="space-y-2 animate-pulse">
+                        <div className="animate-pulse space-y-2">
                           {Array.from({ length: 3 }).map((_, idx) => (
                             <div key={idx} className="h-14 rounded-xl bg-bg-secondary" />
                           ))}
                         </div>
                       ) : deployments.length === 0 ? (
-                        <p className="text-xs text-text-muted py-6 text-center">
+                        <p className="py-6 text-center text-xs text-text-muted">
                           No deployment records were created for this service.
                         </p>
                       ) : (
@@ -473,33 +503,33 @@ export const HistoryPage: React.FC = () => {
                           return (
                             <div
                               key={dep.id}
-                              className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-bg-secondary/60 border border-border/70"
+                              className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-bg-secondary/60 p-3.5"
                             >
                               <div className="min-w-0 space-y-1">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="inline-flex items-center gap-1 text-[11px] font-mono text-text bg-surface border border-border px-2 py-0.5 rounded">
-                                    <GitBranch className="w-3 h-3 text-secondary" />
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="inline-flex items-center gap-1 rounded border border-border bg-surface px-2 py-0.5 font-mono text-[11px] text-text">
+                                    <GitBranch className="h-3 w-3 text-primary" />
                                     {dep.branch}
                                   </span>
                                   {dep.commitSha && (
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-mono text-primary">
-                                      <GitCommit className="w-3 h-3" />
+                                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-primary">
+                                      <GitCommit className="h-3 w-3" />
                                       {dep.commitSha.substring(0, 7)}
                                     </span>
                                   )}
                                   {dep.githubRunId && (
-                                    <span className="text-[10px] font-mono text-text-muted">
+                                    <span className="font-mono text-[10px] text-text-muted">
                                       Run #{dep.githubRunId}
                                     </span>
                                   )}
                                 </div>
                                 <div className="flex items-center gap-3 text-[11px] text-text-muted">
-                                  <span>
+                                  <span className="font-mono tabular-nums">
                                     Created {new Date(dep.createdAt).toLocaleString()}
                                   </span>
                                   {durationSec !== null && (
-                                    <span className="inline-flex items-center gap-1">
-                                      <Timer className="w-3 h-3" />
+                                    <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                                      <Timer className="h-3 w-3" />
                                       {durationSec}s
                                     </span>
                                   )}
@@ -513,17 +543,16 @@ export const HistoryPage: React.FC = () => {
                     </div>
                   )}
 
-                  {/* TAB: Provisioning & Teardown Jobs */}
                   {activeTab === 'jobs' && (
                     <div className="space-y-3">
                       {jobsLoading ? (
-                        <div className="space-y-2 animate-pulse">
+                        <div className="animate-pulse space-y-2">
                           {Array.from({ length: 2 }).map((_, idx) => (
                             <div key={idx} className="h-16 rounded-xl bg-bg-secondary" />
                           ))}
                         </div>
                       ) : jobs.length === 0 ? (
-                        <p className="text-xs text-text-muted py-6 text-center">
+                        <p className="py-6 text-center text-xs text-text-muted">
                           No provisioning or teardown jobs recorded.
                         </p>
                       ) : (
@@ -532,17 +561,17 @@ export const HistoryPage: React.FC = () => {
                           return (
                             <div
                               key={job.id}
-                              className="p-4 rounded-xl bg-bg-secondary/60 border border-border/70 space-y-2.5"
+                              className="space-y-2.5 rounded-xl border border-border/70 bg-bg-secondary/60 p-4"
                             >
-                              <div className="flex items-center justify-between gap-3 flex-wrap">
+                              <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div className="space-y-0.5">
                                   <div className="flex items-center gap-2">
-                                    <span className="text-xs font-bold text-text font-mono">
+                                    <span className="font-mono text-xs font-bold text-text">
                                       Job {job.id.slice(0, 8)}
                                     </span>
                                     <StatusBadge status={job.status} size="sm" />
                                   </div>
-                                  <p className="text-[11px] text-text-muted">
+                                  <p className="font-mono text-[11px] text-text-muted tabular-nums">
                                     Created {new Date(job.createdAt).toLocaleString()}
                                     {job.completedAt &&
                                       ` · Completed ${new Date(job.completedAt).toLocaleString()}`}
@@ -558,12 +587,12 @@ export const HistoryPage: React.FC = () => {
                                         [job.id]: !prev[job.id],
                                       }))
                                     }
-                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
                                   >
                                     {isExpanded ? (
-                                      <ChevronDown className="w-3.5 h-3.5" />
+                                      <ChevronDown className="h-3.5 w-3.5" />
                                     ) : (
-                                      <ChevronRight className="w-3.5 h-3.5" />
+                                      <ChevronRight className="h-3.5 w-3.5" />
                                     )}
                                     <span>{isExpanded ? 'Hide Logs' : 'View Terraform Logs'}</span>
                                   </button>
@@ -571,13 +600,13 @@ export const HistoryPage: React.FC = () => {
                               </div>
 
                               {job.errorMessage && (
-                                <p className="text-xs text-danger bg-danger/8 border border-danger/20 rounded-lg px-3 py-2 font-mono break-words">
+                                <p className="break-words rounded-lg border border-danger/20 bg-danger/8 px-3 py-2 font-mono text-xs text-danger">
                                   {job.errorMessage}
                                 </p>
                               )}
 
                               {isExpanded && job.terraformLogs && (
-                                <pre className="max-h-64 overflow-auto rounded-xl bg-slate-950 text-slate-100 p-3 text-[11px] font-mono leading-relaxed whitespace-pre-wrap">
+                                <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl bg-[#0D0F17] p-3 font-mono text-[11px] leading-relaxed text-slate-200">
                                   {job.terraformLogs}
                                 </pre>
                               )}
@@ -588,63 +617,62 @@ export const HistoryPage: React.FC = () => {
                     </div>
                   )}
 
-                  {/* TAB: Cost History */}
                   {activeTab === 'costs' && (
                     <div className="space-y-4">
                       {costsLoading ? (
-                        <div className="h-28 rounded-xl bg-bg-secondary animate-pulse" />
+                        <div className="h-28 animate-pulse rounded-xl bg-bg-secondary" />
                       ) : !serviceCosts ? (
-                        <p className="text-xs text-text-muted py-6 text-center">
+                        <p className="py-6 text-center text-xs text-text-muted">
                           Cost details are unavailable right now.
                         </p>
                       ) : (
                         <>
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <div className="p-3.5 rounded-xl bg-bg-secondary border border-border">
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            <div className="rounded-xl border border-border bg-bg-secondary p-3.5">
                               <p className="text-[11px] text-text-muted">Total AWS Spend</p>
-                              <p className="text-lg font-extrabold text-emerald-400 mt-1">
+                              <p className="mt-1 font-mono text-lg font-extrabold text-emerald-400 tabular-nums">
                                 {serviceCosts.totalUsd == null
                                   ? '—'
                                   : `$${serviceCosts.totalUsd.toFixed(2)}`}
                               </p>
                             </div>
-                            <div className="p-3.5 rounded-xl bg-bg-secondary border border-border">
+                            <div className="rounded-xl border border-border bg-bg-secondary p-3.5">
                               <p className="text-[11px] text-text-muted">Actual Runtime</p>
-                              <p className="text-lg font-extrabold text-text mt-1">
+                              <p className="mt-1 font-mono text-lg font-extrabold text-text tabular-nums">
                                 {serviceCosts.actualRuntimeHours == null
                                   ? '—'
                                   : `${serviceCosts.actualRuntimeHours}h`}
                               </p>
                             </div>
-                            <div className="p-3.5 rounded-xl bg-bg-secondary border border-border">
+                            <div className="rounded-xl border border-border bg-bg-secondary p-3.5">
                               <p className="text-[11px] text-text-muted">Planned Window</p>
-                              <p className="text-lg font-extrabold text-text mt-1">
+                              <p className="mt-1 font-mono text-lg font-extrabold text-text tabular-nums">
                                 {serviceCosts.expectedDurationHours}h
                               </p>
                             </div>
                           </div>
 
                           {!serviceCosts.hasAwsData ? (
-                            <div className="p-4 rounded-xl bg-bg-secondary/60 border border-border text-xs text-text-secondary">
+                            <div className="rounded-xl border border-border bg-bg-secondary/60 p-4 text-xs text-text-secondary">
                               AWS Cost Explorer has not reported tagged billing lines for this service yet. SCAPE retains this archive and updates cost history during the daily sync.
                             </div>
                           ) : (
                             <div className="space-y-3">
                               {serviceCosts.awsServiceBreakdown.length > 0 && (
                                 <div className="space-y-2">
-                                  <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                                  <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                                     AWS Service Breakdown
                                   </p>
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                     {serviceCosts.awsServiceBreakdown.map((item) => (
                                       <div
                                         key={item.serviceName}
-                                        className="flex items-center justify-between p-2.5 rounded-lg bg-bg-secondary border border-border text-xs"
+                                        className="flex items-center justify-between rounded-lg border border-border bg-bg-secondary p-2.5 text-xs"
                                       >
-                                        <span className="text-text font-medium truncate">
+                                        <span className="truncate font-medium text-text">
                                           {item.serviceName}
                                         </span>
-                                        <span className="font-mono font-semibold text-emerald-400">
+                                        <span className="font-mono font-semibold text-emerald-400 tabular-nums">
                                           ${item.amountUsd.toFixed(2)}
                                         </span>
                                       </div>
@@ -654,18 +682,18 @@ export const HistoryPage: React.FC = () => {
                               )}
 
                               <div className="space-y-2">
-                                <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                                   Billing Records ({serviceCosts.records.length})
                                 </p>
                                 {serviceCosts.records.map((rec) => (
                                   <div
                                     key={rec.id}
-                                    className="flex items-center justify-between p-2.5 rounded-lg bg-bg-secondary/60 border border-border/70 text-xs"
+                                    className="flex items-center justify-between rounded-lg border border-border/70 bg-bg-secondary/60 p-2.5 text-xs"
                                   >
                                     <span className="font-mono text-text-secondary">
                                       {rec.periodStart} → {rec.periodEnd}
                                     </span>
-                                    <span className="font-mono font-semibold text-text">
+                                    <span className="font-mono font-semibold text-text tabular-nums">
                                       ${rec.amountUsd.toFixed(2)} {rec.currency}
                                     </span>
                                   </div>
@@ -678,35 +706,34 @@ export const HistoryPage: React.FC = () => {
                     </div>
                   )}
 
-                  {/* TAB: Service Audit Trail */}
                   {activeTab === 'activity' && (
                     <div className="space-y-2.5">
                       {serviceAuditLoading ? (
-                        <div className="space-y-2 animate-pulse">
+                        <div className="animate-pulse space-y-2">
                           {Array.from({ length: 3 }).map((_, idx) => (
                             <div key={idx} className="h-12 rounded-xl bg-bg-secondary" />
                           ))}
                         </div>
                       ) : serviceAuditLogs.length === 0 ? (
-                        <p className="text-xs text-text-muted py-6 text-center">
+                        <p className="py-6 text-center text-xs text-text-muted">
                           No audit trail events recorded for this service.
                         </p>
                       ) : (
                         serviceAuditLogs.map((entry) => (
                           <div
                             key={entry.id}
-                            className="p-3 rounded-xl bg-bg-secondary/60 border border-border/70 flex items-start justify-between gap-3"
+                            className="flex items-start justify-between gap-3 rounded-xl border border-border/70 bg-bg-secondary/60 p-3"
                           >
                             <div className="min-w-0">
-                              <p className="text-xs font-semibold font-mono text-text">
+                              <p className="font-mono text-xs font-semibold text-text">
                                 {entry.action}
                               </p>
-                              <p className="text-[11px] text-text-muted mt-0.5 truncate">
+                              <p className="mt-0.5 truncate text-[11px] text-text-muted">
                                 {entry.resourceType}
                                 {entry.resourceId ? ` · ${entry.resourceId}` : ''}
                               </p>
                             </div>
-                            <span className="text-[11px] text-text-muted shrink-0">
+                            <span className="shrink-0 font-mono text-[11px] text-text-muted tabular-nums">
                               {new Date(entry.createdAt).toLocaleString()}
                             </span>
                           </div>
@@ -715,39 +742,40 @@ export const HistoryPage: React.FC = () => {
                     </div>
                   )}
 
-                  {/* TAB: Service Spec */}
                   {activeTab === 'overview' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      <div className="p-3.5 rounded-xl bg-bg-secondary/60 border border-border">
-                        <span className="text-text-muted block mb-1">Template</span>
+                    <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+                      <div className="rounded-xl border border-border bg-bg-secondary/60 p-3.5">
+                        <span className="mb-1 block text-text-muted">Template</span>
                         <span className="font-semibold text-text">{selectedMeta.runtimeLabel}</span>
                       </div>
-                      <div className="p-3.5 rounded-xl bg-bg-secondary/60 border border-border">
-                        <span className="text-text-muted block mb-1">Created</span>
-                        <span className="font-semibold text-text">
+                      <div className="rounded-xl border border-border bg-bg-secondary/60 p-3.5">
+                        <span className="mb-1 block text-text-muted">Created</span>
+                        <span className="font-mono font-semibold text-text tabular-nums">
                           {new Date(selectedService.createdAt).toLocaleString()}
                         </span>
                       </div>
-                      <div className="p-3.5 rounded-xl bg-bg-secondary/60 border border-border">
-                        <span className="text-text-muted block mb-1">Infrastructure Started</span>
-                        <span className="font-semibold text-text">
+                      <div className="rounded-xl border border-border bg-bg-secondary/60 p-3.5">
+                        <span className="mb-1 block text-text-muted">Infrastructure Started</span>
+                        <span className="font-mono font-semibold text-text tabular-nums">
                           {selectedService.infrastructureStartedAt
                             ? new Date(selectedService.infrastructureStartedAt).toLocaleString()
                             : 'Never became active'}
                         </span>
                       </div>
-                      <div className="p-3.5 rounded-xl bg-bg-secondary/60 border border-border">
-                        <span className="text-text-muted block mb-1">Decommissioned At</span>
-                        <span className="font-semibold text-text">
+                      <div className="rounded-xl border border-border bg-bg-secondary/60 p-3.5">
+                        <span className="mb-1 block text-text-muted">Decommissioned At</span>
+                        <span className="font-mono font-semibold text-text tabular-nums">
                           {selectedService.infrastructureDecommissionedAt
-                            ? new Date(selectedService.infrastructureDecommissionedAt).toLocaleString()
+                            ? new Date(
+                                selectedService.infrastructureDecommissionedAt,
+                              ).toLocaleString()
                             : new Date(selectedService.updatedAt).toLocaleString()}
                         </span>
                       </div>
                       {selectedMeta.isApi ? (
                         <>
-                          <div className="p-3.5 rounded-xl bg-bg-secondary/60 border border-border">
-                            <span className="text-text-muted block mb-1">Compute &amp; Sizing</span>
+                          <div className="rounded-xl border border-border bg-bg-secondary/60 p-3.5">
+                            <span className="mb-1 block text-text-muted">Compute &amp; Sizing</span>
                             <span className="font-semibold text-text">
                               {selectedService.computeMode === 'ec2'
                                 ? `EC2 · ${selectedService.ec2InstanceType ?? 'custom'}`
@@ -756,8 +784,8 @@ export const HistoryPage: React.FC = () => {
                               {selectedService.requestedMemoryGiB ?? 2} GiB)
                             </span>
                           </div>
-                          <div className="p-3.5 rounded-xl bg-bg-secondary/60 border border-border">
-                            <span className="text-text-muted block mb-1">Database &amp; Health</span>
+                          <div className="rounded-xl border border-border bg-bg-secondary/60 p-3.5">
+                            <span className="mb-1 block text-text-muted">Database &amp; Health</span>
                             <span className="font-semibold text-text">
                               {selectedService.includeDatabase ? 'RDS PostgreSQL' : 'Stateless'} ·{' '}
                               <span className="font-mono">
@@ -767,9 +795,11 @@ export const HistoryPage: React.FC = () => {
                           </div>
                         </>
                       ) : (
-                        <div className="p-3.5 rounded-xl bg-bg-secondary/60 border border-border sm:col-span-2">
-                          <span className="text-text-muted block mb-1">Static Build Configuration</span>
-                          <span className="font-semibold text-text font-mono">
+                        <div className="rounded-xl border border-border bg-bg-secondary/60 p-3.5 sm:col-span-2">
+                          <span className="mb-1 block text-text-muted">
+                            Static Build Configuration
+                          </span>
+                          <span className="font-mono font-semibold text-text">
                             {selectedService.buildCommand ?? 'npm run build'} →{' '}
                             {selectedService.outputDirectory ?? 'dist'}/
                           </span>
@@ -779,7 +809,7 @@ export const HistoryPage: React.FC = () => {
                   )}
                 </>
               ) : (
-                <p className="text-xs text-text-muted py-8 text-center">
+                <p className="py-8 text-center text-xs text-text-muted">
                   Select an archived service from the list to inspect its history.
                 </p>
               )}
@@ -787,13 +817,15 @@ export const HistoryPage: React.FC = () => {
           </div>
         )}
 
-        {/* Account Archive / Lifecycle Activity Log */}
-        <section className="bg-surface border border-border rounded-2xl p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {/* Lifecycle Activity Log */}
+        <section className="space-y-4 rounded-2xl border border-border bg-surface p-6">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-primary" />
+              <Activity className="h-4 w-4 text-primary" />
               <div>
-                <h2 className="text-sm font-bold text-text">Lifecycle &amp; Decommission Log</h2>
+                <h2 className="font-display text-sm font-bold text-text">
+                  Lifecycle &amp; Decommission Log
+                </h2>
                 <p className="text-xs text-text-secondary">
                   Audit events for decommissioned services and account-wide activity
                 </p>
@@ -804,7 +836,7 @@ export const HistoryPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActivityFilter('decommission')}
-                className={`px-3 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
+                className={`rounded-lg px-3 py-1 font-semibold transition-colors ${
                   activityFilter === 'decommission'
                     ? 'bg-surface text-primary shadow-sm'
                     : 'text-text-muted hover:text-text'
@@ -815,7 +847,7 @@ export const HistoryPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActivityFilter('all')}
-                className={`px-3 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
+                className={`rounded-lg px-3 py-1 font-semibold transition-colors ${
                   activityFilter === 'all'
                     ? 'bg-surface text-primary shadow-sm'
                     : 'text-text-muted hover:text-text'
@@ -827,17 +859,17 @@ export const HistoryPage: React.FC = () => {
           </div>
 
           {accountAuditLoading ? (
-            <div className="space-y-2 animate-pulse">
+            <div className="animate-pulse space-y-2">
               {Array.from({ length: 3 }).map((_, idx) => (
                 <div key={idx} className="h-11 rounded-xl bg-bg-secondary" />
               ))}
             </div>
           ) : visibleAccountLogs.length === 0 ? (
-            <p className="text-xs text-text-muted py-4">
+            <p className="py-4 text-xs text-text-muted">
               No matching lifecycle events recorded yet.
             </p>
           ) : (
-            <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+            <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
               {visibleAccountLogs.map((log) => (
                 <div
                   key={log.id}
@@ -845,12 +877,12 @@ export const HistoryPage: React.FC = () => {
                 >
                   <div className="min-w-0">
                     <span className="font-mono font-semibold text-text">{log.action}</span>
-                    <span className="text-text-muted ml-2">
+                    <span className="ml-2 text-text-muted">
                       {log.resourceType}
                       {log.resourceId ? ` · ${log.resourceId.slice(0, 8)}` : ''}
                     </span>
                   </div>
-                  <span className="text-[11px] text-text-muted shrink-0">
+                  <span className="shrink-0 font-mono text-[11px] text-text-muted tabular-nums">
                     {new Date(log.createdAt).toLocaleString()}
                   </span>
                 </div>
