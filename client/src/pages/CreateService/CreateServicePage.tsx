@@ -1,22 +1,29 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Layout } from '../../components/layout/Layout.js';
 import { ProvisioningProgress } from '../../components/feedback/ProvisioningProgress.js';
 import { RevealHeading, SCAPE_EASE } from '../../components/ui/MotionPrimitives.js';
+import { SelectMenu } from '../../components/ui/SelectMenu.js';
 import { TopologyPreview } from './TopologyPreview.js';
 import { useTemplates } from '../../hooks/useTemplates.js';
 import { useCreateService, useValidateGitHubRepository } from '../../hooks/useServices.js';
 import { useRetryProvisioningJob, useServiceJobs } from '../../hooks/useServiceDetail.js';
+import { useUserProfile } from '../../hooks/useSettings.js';
 import { getApiErrorMessage } from '../../utils/index.js';
 import type { JobStatus, ServiceTemplate } from '../../types/index.js';
 import {
+  AWS_REGIONS,
+  EC2_CATEGORIES,
   EC2_INSTANCE_OPTIONS,
   FARGATE_MEMORY_BY_VCPU,
+  getEc2CategoryForType,
   getRecommendedTemplateType,
   isSupportedEc2InstanceType,
+  POPULAR_AWS_REGIONS,
   recommendEc2InstanceType,
   type ApiRuntime,
+  type Ec2Category,
   type ServiceUseCase,
   type WorkloadProfile,
 } from '../../utils/serviceAdvisor.js';
@@ -134,6 +141,7 @@ const TiltTemplateCard: React.FC<TiltTemplateCardProps> = ({ tpl, meta, isSelect
 export const CreateServicePage: React.FC = () => {
   const shouldReduce = useReducedMotion();
   const { data: templates = [], isLoading: templatesLoading } = useTemplates();
+  const { data: userProfile } = useUserProfile();
   const createServiceMutation = useCreateService();
   const validateRepositoryMutation = useValidateGitHubRepository();
   const retryJobMutation = useRetryProvisioningJob();
@@ -162,6 +170,16 @@ export const CreateServicePage: React.FC = () => {
   const [repositoryValidationError, setRepositoryValidationError] = useState<string | null>(null);
   const [expectedDurationHours, setExpectedDurationHours] = useState(24);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const defaultsAppliedRef = useRef(false);
+
+  useEffect(() => {
+    const aws = userProfile?.awsSettings;
+    if (!aws || defaultsAppliedRef.current) return;
+    defaultsAppliedRef.current = true;
+    if (aws.defaultRegion) setRegion(aws.defaultRegion);
+    if (aws.defaultEnvironment) setEnvironment(aws.defaultEnvironment);
+    if (aws.defaultEc2InstanceType) setEc2InstanceType(aws.defaultEc2InstanceType);
+  }, [userProfile]);
 
   // Completed provisioning state
   const [createdServiceId, setCreatedServiceId] = useState<string | null>(null);
@@ -435,11 +453,35 @@ export const CreateServicePage: React.FC = () => {
                               <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
                                 <div>
                                   <label htmlFor="advisor-use-case" className="mb-1.5 block text-xs font-semibold text-text">What are you building?</label>
-                                  <select id="advisor-use-case" value={serviceUseCase} onChange={(event) => setServiceUseCase(event.target.value as ServiceUseCase)} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 text-sm text-text">
-                                    <option value="unsure">I am not sure yet</option><option value="website">A website or frontend</option><option value="api">An API or backend</option><option value="container">An existing Docker app</option>
-                                  </select>
+                                  <SelectMenu
+                                    id="advisor-use-case"
+                                    ariaLabel="What are you building?"
+                                    value={serviceUseCase}
+                                    onChange={(val) => setServiceUseCase(val as ServiceUseCase)}
+                                    options={[
+                                      { value: 'unsure', label: 'I am not sure yet' },
+                                      { value: 'website', label: 'A website or frontend' },
+                                      { value: 'api', label: 'An API or backend' },
+                                      { value: 'container', label: 'An existing Docker app' },
+                                    ]}
+                                  />
                                 </div>
-                                {serviceUseCase === 'api' && <div><label htmlFor="advisor-runtime" className="mb-1.5 block text-xs font-semibold text-text">Preferred API runtime</label><select id="advisor-runtime" value={apiRuntime} onChange={(event) => setApiRuntime(event.target.value as ApiRuntime)} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 text-sm text-text"><option value="undecided">Recommend a starter</option><option value="nodejs">Node.js</option><option value="python">Python / FastAPI</option></select></div>}
+                                {serviceUseCase === 'api' && (
+                                  <div>
+                                    <label htmlFor="advisor-runtime" className="mb-1.5 block text-xs font-semibold text-text">Preferred API runtime</label>
+                                    <SelectMenu
+                                      id="advisor-runtime"
+                                      ariaLabel="Preferred API runtime"
+                                      value={apiRuntime}
+                                      onChange={(val) => setApiRuntime(val as ApiRuntime)}
+                                      options={[
+                                        { value: 'undecided', label: 'Recommend a starter' },
+                                        { value: 'nodejs', label: 'Node.js' },
+                                        { value: 'python', label: 'Python / FastAPI' },
+                                      ]}
+                                    />
+                                  </div>
+                                )}
                                 <div className="flex flex-col justify-between gap-3 border-l-2 border-primary pl-4 sm:col-span-2 sm:flex-row sm:items-center">
                                   <div><p className="text-sm font-semibold text-text">{recommendedTemplate ? `Recommended: ${recommendedTemplate.name}` : 'Recommendation unavailable'}</p><p className="mt-1 text-xs leading-5 text-text-secondary">{serviceUseCase === 'website' ? 'A frontend without server logic fits private S3 hosting behind CloudFront.' : serviceUseCase === 'container' ? 'A Dockerized service keeps its existing runtime and build.' : serviceUseCase === 'api' && apiRuntime === 'python' ? 'FastAPI is a supported Python API pattern.' : serviceUseCase === 'api' ? 'Node.js is the default API starter when you have no runtime preference.' : 'SCAPE suggests an editable Node.js API starter while you decide.'}</p></div>
                                   <button type="button" disabled={!recommendedTemplate} onClick={() => recommendedTemplate && selectTemplateWithDefaults(recommendedTemplate.id)} className="shrink-0 rounded-full bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover disabled:opacity-50">Use suggestion</button>
@@ -458,9 +500,55 @@ export const CreateServicePage: React.FC = () => {
                     <>
                       <div><p className="page-eyebrow">02 · Runtime and region</p><h2 className="mt-1 font-display text-xl font-semibold tracking-tight text-text">Configure the stack</h2><p className="mt-1 text-xs leading-5 text-text-secondary">Set the service identity, destination region, and infrastructure options.</p></div>
                       <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-                        <div className="sm:col-span-2"><label htmlFor="service-name" className="mb-1.5 block text-xs font-semibold text-text">Service name <span className="text-danger">*</span></label><input id="service-name" type="text" value={serviceName} onChange={(event) => setServiceName(event.target.value.toLowerCase())} placeholder="e.g. auth-api, billing-worker" aria-invalid={serviceName.length > 0 && !isValidName} className="w-full border-0 border-b border-border bg-transparent px-0 py-3 font-mono text-sm text-text outline-none placeholder:text-text-muted focus:border-primary" /><p className="mt-1.5 text-[10px] text-text-muted">Lowercase letters, digits, and hyphens; 2 or more characters.</p></div>
-                        <div><label htmlFor="aws-region" className="mb-1.5 block text-xs font-semibold text-text">AWS region <span className="text-danger">*</span></label><input id="aws-region" type="text" value={region} onChange={(event) => setRegion(event.target.value.trim().toLowerCase())} placeholder="e.g. ap-south-1" autoComplete="off" aria-invalid={region.length > 0 && !isValidRegion} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text placeholder:text-text-muted outline-none focus:border-primary" /><p className="mt-1.5 text-[10px] text-text-muted">Choose the destination yourself. SCAPE will not select one for you.</p></div>
-                        <div><label htmlFor="environment" className="mb-1.5 block text-xs font-semibold text-text">Environment</label><select id="environment" value={environment} onChange={(event) => setEnvironment(event.target.value as typeof environment)} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 text-sm capitalize text-text">{(['development', 'staging', 'production'] as const).map((value) => <option key={value} value={value}>{value}</option>)}</select></div>
+                        <div className="sm:col-span-2"><label htmlFor="service-name" className="mb-1.5 block text-xs font-semibold text-text">Service name <span className="text-danger">*</span></label><input id="service-name" type="text" value={serviceName} onChange={(event) => setServiceName(event.target.value.toLowerCase())} placeholder="e.g. auth-api, billing-worker" aria-invalid={serviceName.length > 0 && !isValidName} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text outline-none placeholder:text-text-muted focus:border-primary" /><p className="mt-1.5 text-[10px] text-text-muted">Lowercase letters, digits, and hyphens; 2 or more characters.</p></div>
+                        <div>
+                          <label htmlFor="aws-region" className="mb-1.5 block text-xs font-semibold text-text">AWS region <span className="text-danger">*</span></label>
+                          <SelectMenu
+                            id="aws-region"
+                            ariaLabel="AWS region"
+                            value={region}
+                            triggerClassName="font-mono"
+                            onChange={(val) => setRegion(val)}
+                            options={[
+                              ...(region ? [] : [{ value: '', label: 'Select an AWS region…' }]),
+                              ...(region && !AWS_REGIONS.some((r) => r.code === region)
+                                ? [{ value: region, label: region }]
+                                : []),
+                              ...AWS_REGIONS.map((r) => ({ value: r.code, label: r.label })),
+                            ]}
+                          />
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                            <span className="text-[10px] text-text-muted">Popular:</span>
+                            {POPULAR_AWS_REGIONS.map((code) => (
+                              <button
+                                key={code}
+                                type="button"
+                                onClick={() => setRegion(code)}
+                                className={`rounded-full border px-2 py-0.5 font-mono text-[10px] transition-colors ${
+                                  region === code
+                                    ? 'border-primary bg-primary/10 font-semibold text-primary'
+                                    : 'border-border bg-bg-secondary text-text-secondary hover:text-text'
+                                }`}
+                              >
+                                {code}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div>
+                          <label htmlFor="environment" className="mb-1.5 block text-xs font-semibold text-text">Environment</label>
+                          <SelectMenu
+                            id="environment"
+                            ariaLabel="Environment"
+                            value={environment}
+                            onChange={(val) => setEnvironment(val as typeof environment)}
+                            options={[
+                              { value: 'development', label: 'Development' },
+                              { value: 'staging', label: 'Staging' },
+                              { value: 'production', label: 'Production' },
+                            ]}
+                          />
+                        </div>
                       </div>
 
                       <div className="border-y border-border py-5">
@@ -478,8 +566,101 @@ export const CreateServicePage: React.FC = () => {
                           <div className="border-t border-border pt-5"><div className="mb-3"><p className="page-eyebrow">Capacity choice</p><h3 className="mt-1 text-sm font-semibold text-text">Where should the application run?</h3></div><div className="grid gap-3 sm:grid-cols-2">
                             {([{ id: 'ec2', title: 'Amazon EC2', detail: 'Choose the instance size and pay for the virtual server.' }, { id: 'fargate', title: 'AWS Fargate', detail: 'Set task CPU and memory; AWS manages the servers.' }] as const).map((option) => <button key={option.id} type="button" onClick={() => { setComputeMode(option.id); if (option.id === 'fargate') { const supportedCpu = Object.keys(FARGATE_MEMORY_BY_VCPU).map(Number); if (!supportedCpu.includes(requestedVcpu)) { setRequestedVcpu(1); setRequestedMemoryGiB(2); } else if (!FARGATE_MEMORY_BY_VCPU[requestedVcpu].includes(requestedMemoryGiB)) { setRequestedMemoryGiB(FARGATE_MEMORY_BY_VCPU[requestedVcpu][0]); } } if (option.id === 'ec2' && !ec2InstanceType && recommendedInstance) setEc2InstanceType(recommendedInstance.type); }} aria-pressed={computeMode === option.id} className={`relative border p-4 text-left transition-colors ${computeMode === option.id ? 'border-primary bg-primary-light/45' : 'border-border bg-bg-secondary/40 hover:border-primary/40'}`}><span className="flex items-center justify-between gap-2 text-sm font-semibold text-text">{option.title}{computeMode === option.id && <Check className="h-4 w-4 text-primary" />}</span><span className="mt-1 block text-xs leading-5 text-text-secondary">{option.detail}</span></button>)}
                           </div>
-                          <div className="mt-4 grid gap-4 sm:grid-cols-3"><div><label htmlFor="requested-vcpu" className="mb-1.5 block text-xs font-semibold text-text">Requested vCPU</label>{computeMode === 'fargate' ? <select id="requested-vcpu" value={requestedVcpu} onChange={(event) => { const nextVcpu = Number(event.target.value); setRequestedVcpu(nextVcpu); const availableMemory = FARGATE_MEMORY_BY_VCPU[nextVcpu] ?? []; if (!availableMemory.includes(requestedMemoryGiB) && availableMemory.length) setRequestedMemoryGiB(availableMemory[0]); }} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text">{Object.keys(FARGATE_MEMORY_BY_VCPU).map((value) => <option key={value} value={value}>{value}</option>)}</select> : <input id="requested-vcpu" type="number" min="0.25" max="192" step="0.25" value={requestedVcpu} onChange={(event) => setRequestedVcpu(Number(event.target.value))} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text" />}</div><div><label htmlFor="requested-memory" className="mb-1.5 block text-xs font-semibold text-text">Memory (GiB)</label>{computeMode === 'fargate' ? <select id="requested-memory" value={requestedMemoryGiB} onChange={(event) => setRequestedMemoryGiB(Number(event.target.value))} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text">{(FARGATE_MEMORY_BY_VCPU[requestedVcpu] ?? [1, 2]).map((value) => <option key={value} value={value}>{value}</option>)}</select> : <input id="requested-memory" type="number" min="0.5" max="1536" step="0.5" value={requestedMemoryGiB} onChange={(event) => setRequestedMemoryGiB(Number(event.target.value))} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text" />}</div><div><label htmlFor="workload-profile" className="mb-1.5 block text-xs font-semibold text-text">Workload profile</label><select id="workload-profile" value={workloadProfile} onChange={(event) => setWorkloadProfile(event.target.value as WorkloadProfile)} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 text-sm text-text"><option value="bursty">Bursty / intermittent</option><option value="balanced">General purpose</option><option value="compute">CPU intensive</option><option value="memory">Memory intensive</option></select></div></div>
-                          {computeMode === 'ec2' && <div className="border-l-2 border-primary pl-4"><div className="flex flex-wrap items-end justify-between gap-3"><div><label htmlFor="ec2-instance-type" className="mb-1.5 block text-xs font-semibold text-text">EC2 instance type <span className="text-danger">*</span></label><p className="text-[10px] text-text-muted">Select a suggestion or enter another supported x86_64 type.</p></div>{recommendedInstance && <button type="button" onClick={() => setEc2InstanceType(recommendedInstance.type)} className="text-[10px] font-semibold text-primary hover:underline">Use recommendation · {recommendedInstance.type}</button>}</div><input id="ec2-instance-type" type="text" list="ec2-instance-options" value={ec2InstanceType} onChange={(event) => setEc2InstanceType(event.target.value.trim().toLowerCase())} placeholder={recommendedInstance?.type ?? 'e.g. m8i.large'} aria-invalid={ec2InstanceType.length > 0 && !isValidInstanceType} className="mt-2 w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text" /><datalist id="ec2-instance-options">{EC2_INSTANCE_OPTIONS.map((option) => <option key={option.type} value={option.type}>{option.vcpu} vCPU · {option.memoryGiB} GiB · {option.useCase}</option>)}</datalist></div>}
+                          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                            <div>
+                              <label htmlFor="requested-vcpu" className="mb-1.5 block text-xs font-semibold text-text">Requested vCPU</label>
+                              {computeMode === 'fargate' ? (
+                                <SelectMenu
+                                  id="requested-vcpu"
+                                  ariaLabel="Requested vCPU"
+                                  value={String(requestedVcpu)}
+                                  triggerClassName="font-mono"
+                                  onChange={(val) => {
+                                    const nextVcpu = Number(val);
+                                    setRequestedVcpu(nextVcpu);
+                                    const availableMemory = FARGATE_MEMORY_BY_VCPU[nextVcpu] ?? [];
+                                    if (!availableMemory.includes(requestedMemoryGiB) && availableMemory.length) {
+                                      setRequestedMemoryGiB(availableMemory[0]);
+                                    }
+                                  }}
+                                  options={Object.keys(FARGATE_MEMORY_BY_VCPU).map((value) => ({ value, label: value }))}
+                                />
+                              ) : (
+                                <input id="requested-vcpu" type="number" min="0.25" max="192" step="0.25" value={requestedVcpu} onChange={(event) => setRequestedVcpu(Number(event.target.value))} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text" />
+                              )}
+                            </div>
+                            <div>
+                              <label htmlFor="requested-memory" className="mb-1.5 block text-xs font-semibold text-text">Memory (GiB)</label>
+                              {computeMode === 'fargate' ? (
+                                <SelectMenu
+                                  id="requested-memory"
+                                  ariaLabel="Memory (GiB)"
+                                  value={String(requestedMemoryGiB)}
+                                  triggerClassName="font-mono"
+                                  onChange={(val) => setRequestedMemoryGiB(Number(val))}
+                                  options={(FARGATE_MEMORY_BY_VCPU[requestedVcpu] ?? [1, 2]).map((value) => ({ value: String(value), label: String(value) }))}
+                                />
+                              ) : (
+                                <input id="requested-memory" type="number" min="0.5" max="1536" step="0.5" value={requestedMemoryGiB} onChange={(event) => setRequestedMemoryGiB(Number(event.target.value))} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text" />
+                              )}
+                            </div>
+                            <div>
+                              <label htmlFor="workload-profile" className="mb-1.5 block text-xs font-semibold text-text">Workload profile</label>
+                              <SelectMenu
+                                id="workload-profile"
+                                ariaLabel="Workload profile"
+                                value={workloadProfile}
+                                onChange={(val) => setWorkloadProfile(val as WorkloadProfile)}
+                                options={[
+                                  { value: 'bursty', label: 'Bursty / intermittent' },
+                                  { value: 'balanced', label: 'General purpose' },
+                                  { value: 'compute', label: 'CPU intensive' },
+                                  { value: 'memory', label: 'Memory intensive' },
+                                ]}
+                              />
+                            </div>
+                          </div>
+                          {computeMode === 'ec2' && (
+                            <div className="mt-5 border-l-2 border-primary pl-4 pt-1">
+                              <div className="flex flex-wrap items-end justify-between gap-3">
+                                <div>
+                                  <label htmlFor="ec2-instance-type" className="mb-1.5 block text-xs font-semibold text-text">EC2 instance type <span className="text-danger">*</span></label>
+                                  <p className="text-[10px] text-text-muted">Choose an EC2 category first, then select the instance size.</p>
+                                </div>
+                                {recommendedInstance && <button type="button" onClick={() => setEc2InstanceType(recommendedInstance.type)} className="text-[10px] font-semibold text-primary hover:underline">Use recommendation · {recommendedInstance.type}</button>}
+                              </div>
+                              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                                <div>
+                                  <label htmlFor="ec2-category" className="mb-1.5 block text-[11px] font-semibold text-text-secondary">Category</label>
+                                  <SelectMenu
+                                    id="ec2-category"
+                                    ariaLabel="EC2 instance category"
+                                    value={getEc2CategoryForType(ec2InstanceType || 't3.small')}
+                                    onChange={(cat) => {
+                                      const first = EC2_INSTANCE_OPTIONS.find((opt) => opt.category === (cat as Ec2Category));
+                                      if (first) setEc2InstanceType(first.type);
+                                    }}
+                                    options={EC2_CATEGORIES.map((cat) => ({ value: cat.id, label: cat.label }))}
+                                  />
+                                </div>
+                                <div>
+                                  <label htmlFor="ec2-instance-type" className="mb-1.5 block text-[11px] font-semibold text-text-secondary">Instance type</label>
+                                  <SelectMenu
+                                    id="ec2-instance-type"
+                                    ariaLabel="EC2 instance type"
+                                    value={ec2InstanceType}
+                                    onChange={(val) => setEc2InstanceType(val)}
+                                    options={EC2_INSTANCE_OPTIONS.filter(
+                                      (opt) => opt.category === getEc2CategoryForType(ec2InstanceType || 't3.small'),
+                                    ).map((opt) => ({
+                                      value: opt.type,
+                                      label: opt.fullName,
+                                    }))}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          )}
                           </div>
                         </section>
                       )}

@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_DB: scape
       POSTGRES_USER: scape_user
-      POSTGRES_PASSWORD: changeme
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the deployment environment}
     ports:
       - "5432:5432"
     volumes:
@@ -46,7 +46,7 @@ services:
       POSTGRES_PORT: 5432
       POSTGRES_DB: scape
       POSTGRES_USER: scape_user
-      POSTGRES_PASSWORD: changeme
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the deployment environment}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?Set JWT_PRIVATE_KEY in the deployment environment}

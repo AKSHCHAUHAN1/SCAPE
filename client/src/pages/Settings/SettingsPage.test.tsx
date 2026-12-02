@@ -225,7 +225,7 @@ describe('SettingsPage Component', () => {
 
     renderPage();
 
-    expect(await screen.findByText('service.create')).toBeInTheDocument();
+    expect(await screen.findByLabelText(/Full name/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/Full name/i), { target: { value: 'Updated Name' } });
     fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: 'updated@scape.dev' } });
@@ -247,9 +247,11 @@ describe('SettingsPage Component', () => {
       });
     });
 
-    fireEvent.change(screen.getByLabelText(/Default AWS region/i), { target: { value: 'us-east-1' } });
+    fireEvent.click(screen.getByRole('tab', { name: /AWS integration/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'us-east-1' }));
     fireEvent.click(screen.getByRole('button', { name: 'production' }));
-    fireEvent.change(screen.getByLabelText(/Default EC2 instance type/i), { target: { value: 'm8i.large' } });
+    fireEvent.click(screen.getByRole('button', { name: /Default EC2 instance type/i }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /m8i\.large/i }));
     fireEvent.click(screen.getByRole('button', { name: /Save AWS settings/i }));
 
     await waitFor(() => {
@@ -291,8 +293,9 @@ describe('SettingsPage Component', () => {
 
     renderPage();
 
+    fireEvent.click(screen.getByRole('tab', { name: /Sessions & devices/i }));
     expect(await screen.findByText('Devices history')).toBeInTheDocument();
-    expect(screen.getByText('Safari on macOS')).toBeInTheDocument();
+    expect(await screen.findByText('Safari on macOS')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /^Revoke$/i }));
 
@@ -306,6 +309,7 @@ describe('SettingsPage Component', () => {
 
     renderPage();
 
+    fireEvent.click(screen.getByRole('tab', { name: /Delete account/i }));
     expect(
       await screen.findByText(/Account deletion is blocked: 1 service is not decommissioned yet/i),
     ).toBeInTheDocument();
@@ -317,6 +321,7 @@ describe('SettingsPage Component', () => {
 
     renderPage();
 
+    fireEvent.click(screen.getByRole('tab', { name: /Delete account/i }));
     expect(
       await screen.findByText(/All 1 service is decommissioned\. Your account is eligible for deletion\./i),
     ).toBeInTheDocument();

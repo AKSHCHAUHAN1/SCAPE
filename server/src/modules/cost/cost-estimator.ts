@@ -47,8 +47,10 @@ export interface ServiceCostEstimate {
 }
 
 let pricingClientPromise: Promise<PricingClient> | undefined;
+let pricingClientExpiresAt = 0;
 const productCache = new Map<string, { expiresAt: number; products: PricingProduct[] }>();
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const CLIENT_REFRESH_BUFFER_MS = 5 * 60 * 1000;
 
 export function getPricingEstimateFailureMessage(error: unknown): string {
   const pricingError = error as { name?: unknown; message?: unknown } | null;
@@ -68,7 +70,7 @@ export function getPricingEstimateFailureMessage(error: unknown): string {
 }
 
 async function getPricingClient(): Promise<PricingClient> {
-  if (!pricingClientPromise) {
+  if (!pricingClientPromise || Date.now() >= pricingClientExpiresAt - CLIENT_REFRESH_BUFFER_MS) {
     const pendingClient = (async () => {
       if (config.aws.costExplorerRoleArn) {
         const sts = new STSClient({ region: config.aws.region });
@@ -80,6 +82,9 @@ async function getPricingClient(): Promise<PricingClient> {
         if (!response.Credentials) {
           throw new Error('AWS pricing role returned no credentials.');
         }
+        pricingClientExpiresAt = response.Credentials.Expiration
+          ? response.Credentials.Expiration.getTime()
+          : Date.now() + 25 * 60 * 1000;
         return new PricingClient({
           region: 'us-east-1',
           credentials: {
@@ -89,6 +94,7 @@ async function getPricingClient(): Promise<PricingClient> {
           },
         });
       }
+      pricingClientExpiresAt = Number.MAX_SAFE_INTEGER;
       if (config.nodeEnv === 'production') {
         throw new Error('AWS_COST_EXPLORER_ROLE_ARN must be configured for cost estimates.');
       }
@@ -96,6 +102,7 @@ async function getPricingClient(): Promise<PricingClient> {
     })();
     pricingClientPromise = pendingClient.catch((error: unknown) => {
       pricingClientPromise = undefined;
+      pricingClientExpiresAt = 0;
       throw error;
     });
   }

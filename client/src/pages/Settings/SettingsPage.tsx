@@ -1,26 +1,24 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
-import { Activity, LogOut, Monitor, Moon, Sun } from 'lucide-react';
+import { Cloud, KeyRound, LogOut, Monitor, Moon, Sun, Trash2, User } from 'lucide-react';
 import { Layout } from '../../components/layout/Layout.js';
 import { RevealHeading, SCAPE_EASE } from '../../components/ui/MotionPrimitives.js';
 import { useAuthStore } from '../../store/authStore.js';
 import { useThemeStore, type ThemePreference } from '../../store/themeStore.js';
 import { authApi } from '../../api/auth.js';
 import { useUserProfile } from '../../hooks/useSettings.js';
-import { useAccountAuditLogs } from '../../hooks/useServiceDetail.js';
 import { SettingsDetailsSection } from './SettingsDetailsSection.js';
 import { SettingsAwsSection } from './SettingsAwsSection.js';
 import { SettingsSessionsSection } from './SettingsSessionsSection.js';
 import { SettingsDeleteAccountSection } from './SettingsDeleteAccountSection.js';
 
-type SettingsTab = 'all' | 'details' | 'aws' | 'sessions' | 'delete';
-const TABS: { id: SettingsTab; label: string; caption: string }[] = [
-  { id: 'all', label: 'All settings', caption: 'Preferences and account' },
-  { id: 'details', label: 'Profile', caption: 'Identity and alerts' },
-  { id: 'aws', label: 'AWS integration', caption: 'Regions and defaults' },
-  { id: 'sessions', label: 'Sessions & devices', caption: 'Access history' },
-  { id: 'delete', label: 'Delete account', caption: 'Danger zone' },
+type SettingsTab = 'details' | 'aws' | 'sessions' | 'delete';
+const TABS: { id: SettingsTab; label: string; caption: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'details', label: 'Profile', caption: 'Identity and alerts', icon: User },
+  { id: 'aws', label: 'AWS integration', caption: 'Regions and defaults', icon: Cloud },
+  { id: 'sessions', label: 'Sessions & devices', caption: 'Access history', icon: KeyRound },
+  { id: 'delete', label: 'Delete account', caption: 'Danger zone', icon: Trash2 },
 ];
 const THEME_OPTIONS: { id: ThemePreference; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'light', label: 'Light', icon: Sun }, { id: 'dark', label: 'Dark', icon: Moon }, { id: 'system', label: 'System', icon: Monitor },
@@ -31,9 +29,8 @@ export const SettingsPage: React.FC = () => {
   const { preference, setTheme } = useThemeStore();
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
-  const [activeTab, setActiveTab] = useState<SettingsTab>('all');
+  const [activeTab, setActiveTab] = useState<SettingsTab>('details');
   const { data: profileData } = useUserProfile();
-  const { data: recentActivity = [], isLoading: activityLoading } = useAccountAuditLogs(15);
   const profile = profileData ?? user;
   const displayName = profile?.name?.trim() || profile?.email || 'Account';
   const initials = displayName.substring(0, 2).toUpperCase();
@@ -43,7 +40,7 @@ export const SettingsPage: React.FC = () => {
     logout();
     navigate('/login');
   };
-  const showSection = (tab: Exclude<SettingsTab, 'all'>) => activeTab === 'all' || activeTab === tab;
+  const showSection = (tab: SettingsTab) => activeTab === tab;
 
   return (
     <Layout>
@@ -72,11 +69,51 @@ export const SettingsPage: React.FC = () => {
           </div>
         </section>
 
-        <div className="grid items-start gap-7 lg:grid-cols-[13rem_minmax(0,1fr)]">
+        <div className="grid items-start gap-8 lg:grid-cols-[15.5rem_minmax(0,1fr)]">
           <nav className="min-w-0 lg:sticky lg:top-24" aria-label="Settings sections">
-            <p className="mb-2 hidden font-mono text-[9px] uppercase tracking-[0.15em] text-text-muted lg:block">Preferences</p>
-            <div className="flex gap-1 overflow-x-auto border-b border-border pb-1 lg:block lg:space-y-1 lg:border-b-0 lg:pb-0" role="tablist" aria-label="Settings sections">
-              {TABS.map((tab) => { const active = activeTab === tab.id; return <button key={tab.id} type="button" role="tab" aria-selected={active} onClick={() => setActiveTab(tab.id)} className={`relative flex min-h-10 shrink-0 flex-col justify-center border-l-2 px-3 text-left transition-colors lg:w-full ${active ? tab.id === 'delete' ? 'border-danger bg-danger/5 text-danger' : 'border-primary-ink bg-primary-light/50 text-primary-ink' : 'border-transparent text-text-secondary hover:bg-bg-secondary/70 hover:text-text'}`}><span className="text-xs font-semibold">{tab.label}</span><span className={`hidden text-[9px] lg:block ${active ? 'text-current opacity-75' : 'text-text-muted'}`}>{tab.caption}</span></button>; })}
+            <p className="mb-2.5 hidden px-2 font-mono text-[9px] uppercase tracking-[0.15em] text-text-muted lg:block">Preferences</p>
+            <div className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:gap-1.5 lg:rounded-2xl lg:border lg:border-border lg:bg-surface/75 lg:p-2" role="tablist" aria-label="Settings sections">
+              {TABS.map((tab) => {
+                const active = activeTab === tab.id;
+                const Icon = tab.icon;
+                const isDelete = tab.id === 'delete';
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`group flex shrink-0 items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all lg:w-full ${
+                      active
+                        ? isDelete
+                          ? 'border-danger/30 bg-danger/10 text-danger shadow-sm'
+                          : 'border-primary/25 bg-primary-light/70 text-primary-ink shadow-sm'
+                        : isDelete
+                          ? 'border-transparent text-text-secondary hover:border-danger/20 hover:bg-danger/5 hover:text-danger'
+                          : 'border-transparent text-text-secondary hover:border-border/70 hover:bg-bg-secondary/75 hover:text-text'
+                    }`}
+                  >
+                    <span
+                      className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border transition-colors ${
+                        active
+                          ? isDelete
+                            ? 'border-danger/25 bg-danger/10 text-danger'
+                            : 'border-primary/25 bg-surface text-primary-ink'
+                          : 'border-border/70 bg-bg-secondary/70 text-text-muted group-hover:text-text'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold leading-tight">{tab.label}</span>
+                      <span className={`mt-0.5 hidden text-[10px] leading-tight lg:block ${active ? 'text-current opacity-80' : 'text-text-muted'}`}>
+                        {tab.caption}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </nav>
 
@@ -85,11 +122,6 @@ export const SettingsPage: React.FC = () => {
             {showSection('aws') && <SettingsAwsSection profile={profile} />}
             {showSection('sessions') && <SettingsSessionsSection />}
             {showSection('delete') && <SettingsDeleteAccountSection profile={profile} />}
-
-            {activeTab === 'all' && <section aria-labelledby="settings-activity-heading" className="settings-section-surface">
-              <div className="mb-3 flex items-start justify-between gap-3"><div><p className="font-mono text-[9px] uppercase tracking-[0.14em] text-text-muted">Recent changes</p><h2 id="settings-activity-heading" className="mt-1 font-display text-lg font-bold text-text">Recent account activity</h2><p className="mt-1 text-xs text-text-secondary">Profile, security, and service events recorded for your account.</p></div><Activity className="mt-1 h-4 w-4 text-secondary" /></div>
-              {activityLoading ? <div className="skeleton-shimmer h-20 bg-bg-secondary" /> : recentActivity.length === 0 ? <p className="border-y border-border py-4 text-xs text-text-muted">No account activity recorded yet.</p> : <ol className="border-l border-border">{recentActivity.slice(0, 8).map((entry) => <li key={entry.id} className="relative flex flex-col justify-between gap-1 border-b border-border py-2.5 pl-4 sm:flex-row sm:items-center"><span className="absolute -left-[4px] top-4 h-2 w-2 bg-primary-ink" /><span className="min-w-0 truncate font-mono text-[10px] font-semibold text-text">{entry.action}<span className="ml-2 font-sans font-normal text-text-muted">{entry.resourceType.replace('_', ' ')}</span></span><time className="shrink-0 font-mono text-[9px] text-text-muted tabular-nums">{new Date(entry.createdAt).toLocaleString()}</time></li>)}</ol>}
-            </section>}
           </div>
         </div>
       </main>

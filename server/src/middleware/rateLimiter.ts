@@ -15,6 +15,14 @@ export function rateLimiter(req: Request, _res: Response, next: NextFunction): v
   const key = req.user?.userId || req.ip || 'unknown';
   const now = Date.now();
 
+  if (requestCounts.size > 500) {
+    for (const [entryKey, entry] of requestCounts.entries()) {
+      if (now > entry.resetTime) {
+        requestCounts.delete(entryKey);
+      }
+    }
+  }
+
   const record = requestCounts.get(key);
 
   if (!record || now > record.resetTime) {

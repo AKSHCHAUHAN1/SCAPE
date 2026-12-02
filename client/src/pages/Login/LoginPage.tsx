@@ -205,7 +205,7 @@ export default function LoginPage() {
               <label htmlFor="login-email" className="mb-1.5 block text-xs font-semibold text-text-secondary">Work email</label>
               <div className="relative">
                 <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-                <input id="login-email" type="email" required maxLength={255} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="developer@company.com" className="w-full border-0 border-b border-border bg-transparent py-3 pl-11 pr-2 text-sm text-text outline-none transition-colors placeholder:text-text-muted/80 focus:border-primary" />
+                <input id="login-email" type="email" required maxLength={255} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="developer@company.com" className="w-full rounded-none border-0 border-b border-border bg-transparent py-3 pl-11 pr-3 text-sm text-text outline-none transition-colors placeholder:text-text-muted/80 focus:border-primary" />
               </div>
             </div>
 
@@ -213,7 +213,7 @@ export default function LoginPage() {
               <label htmlFor="login-password" className="mb-1.5 block text-xs font-semibold text-text-secondary">Password</label>
               <div className="relative">
                 <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-                <input id="login-password" type="password" required minLength={mode === 'register' ? 8 : undefined} maxLength={mode === 'register' ? 100 : undefined} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="••••••••" className="w-full border-0 border-b border-border bg-transparent py-3 pl-11 pr-2 text-sm text-text outline-none transition-colors placeholder:text-text-muted/80 focus:border-primary" />
+                <input id="login-password" type="password" required minLength={mode === 'register' ? 8 : undefined} maxLength={mode === 'register' ? 100 : undefined} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="••••••••" className="w-full rounded-none border-0 border-b border-border bg-transparent py-3 pl-11 pr-3 text-sm text-text outline-none transition-colors placeholder:text-text-muted/80 focus:border-primary" />
               </div>
               <AnimatePresence initial={false} mode="popLayout">
                 {mode === 'register' && (
@@ -250,7 +250,7 @@ export default function LoginPage() {
                     <label htmlFor="login-confirm-password" className="mb-1.5 block text-xs font-semibold text-text-secondary">Confirm Password</label>
                     <div className="relative">
                       <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-                      <input id="login-confirm-password" type="password" required minLength={8} maxLength={100} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="••••••••" className="w-full border-0 border-b border-border bg-transparent py-3 pl-11 pr-2 text-sm text-text outline-none transition-colors placeholder:text-text-muted/80 focus:border-primary" />
+                      <input id="login-confirm-password" type="password" required minLength={8} maxLength={100} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="••••••••" className="w-full rounded-none border-0 border-b border-border bg-transparent py-3 pl-11 pr-3 text-sm text-text outline-none transition-colors placeholder:text-text-muted/80 focus:border-primary" />
                     </div>
                   </div>
                   <p className="text-xs leading-relaxed text-text-muted">Your account is personal. Services, deployment history, and cost data are visible only to you.</p>

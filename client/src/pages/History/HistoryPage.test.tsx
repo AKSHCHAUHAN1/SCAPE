@@ -189,5 +189,11 @@ describe('HistoryPage Component', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Cost History/i }));
     expect(screen.getByText('Amazon EC2')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Archive events/i }));
+    expect(screen.getByRole('menu', { name: 'Filter audit timeline' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'All account events' }));
+    expect(screen.queryByRole('menu', { name: 'Filter audit timeline' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /All account events/i })).toBeInTheDocument();
   });
 });

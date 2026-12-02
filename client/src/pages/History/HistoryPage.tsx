@@ -126,7 +126,7 @@ export const HistoryPage: React.FC = () => {
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div><p className="font-mono text-[9px] uppercase tracking-[0.15em] text-text-muted">Append-only activity</p><h2 id="audit-timeline-heading" className="mt-1 font-display text-xl font-bold text-text">Architectural audit timeline</h2><p className="mt-1 text-xs text-text-secondary">Account events and the currently selected service’s lifecycle history.</p></div>
             <div className="flex items-center gap-3">
-              <div className="relative" ref={activityMenuRef}>
+              <div className="relative z-20" ref={activityMenuRef}>
                 <button type="button" className="cost-period-trigger archive-filter-trigger rounded-full" aria-haspopup="menu" aria-expanded={activityMenuOpen} onClick={() => setActivityMenuOpen((open) => !open)}>
                   <Filter className="h-4 w-4 text-text-muted" />
                   <span>{activityFilter === 'decommission' ? 'Archive events' : 'All account events'}</span>
@@ -170,7 +170,7 @@ export const HistoryPage: React.FC = () => {
         <section aria-labelledby="archive-heading" className="space-y-4 border-t border-border pt-6">
           <div><p className="font-mono text-[9px] uppercase tracking-[0.15em] text-text-muted">Infrastructure archive</p><h2 id="archive-heading" className="mt-1 font-display text-xl font-bold text-text">Decommissioned services</h2></div>
           <div className="flex flex-col justify-between gap-4 border-y border-border py-3 lg:flex-row lg:items-center">
-            <label className="relative block w-full lg:max-w-sm"><Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" /><span className="sr-only">Search archived services</span><input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search service, region, template…" className="min-h-10 w-full border-b border-border bg-transparent py-2 pl-9 pr-3 text-xs text-text outline-none placeholder:text-text-muted focus:border-primary" /></label>
+            <label className="relative block w-full lg:max-w-sm"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" /><span className="sr-only">Search archived services</span><input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search service, region, template…" className="min-h-10 w-full rounded-lg border border-border bg-surface py-2 pl-9 pr-3 text-xs text-text outline-none placeholder:text-text-muted focus:border-primary" /></label>
             <div className="flex max-w-full gap-1 overflow-x-auto" aria-label="Filter archived services by template">{[
               { id: 'ALL', label: 'All' }, { id: 'python-api', label: 'Python' }, { id: 'nodejs-api', label: 'Node.js' }, { id: 'container-api', label: 'Container' }, { id: 'static-frontend', label: 'Static' },
             ].map((item) => <button key={item.id} type="button" onClick={() => setTemplateFilter(item.id)} aria-pressed={templateFilter === item.id} className={`min-h-9 shrink-0 border-b-2 px-3 text-[10px] font-semibold transition-colors ${templateFilter === item.id ? 'border-primary-ink text-primary-ink' : 'border-transparent text-text-muted hover:text-text'}`}>{item.label}</button>)}</div>

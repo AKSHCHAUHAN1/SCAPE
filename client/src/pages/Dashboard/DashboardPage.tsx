@@ -49,12 +49,18 @@ function HealthLine({ label, status }: { label: string; status: string }) {
 }
 
 function TrendLine({ values }: { values: number[] }) {
-  const points = values.length > 1 ? values : [0, 1, 0.7, 1.3, 0.8, 1.8, 1.4, 2.2];
-  const min = Math.min(...points);
-  const max = Math.max(...points);
+  if (values.length <= 1) {
+    return (
+      <div className="flex h-14 items-center justify-center rounded-lg border border-dashed border-border px-3 text-[11px] text-text-muted">
+        Not enough monthly data for a trend line
+      </div>
+    );
+  }
+  const min = Math.min(...values);
+  const max = Math.max(...values);
   const span = max - min || 1;
-  const coords = points.map((value, index) => {
-    const x = (index / Math.max(points.length - 1, 1)) * 100;
+  const coords = values.map((value, index) => {
+    const x = (index / Math.max(values.length - 1, 1)) * 100;
     const y = 35 - ((value - min) / span) * 27;
     return `${x},${y}`;
   });

@@ -20,10 +20,15 @@ const developmentKeys = !configuredPrivateKey || !configuredPublicKey
     })
   : undefined;
 
+const rawCorsOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 export const config = {
   nodeEnv,
   port: parseInt(process.env.PORT || '3000', 10),
-  corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  corsOrigin: rawCorsOrigins.length <= 1 ? (rawCorsOrigins[0] || 'http://localhost:5173') : rawCorsOrigins,
 
   db: {
     host: process.env.POSTGRES_HOST || 'localhost',

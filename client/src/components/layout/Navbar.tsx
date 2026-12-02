@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
-  ArrowRight,
   ChevronDown,
   Command,
   LogOut,
@@ -18,45 +17,51 @@ import { useThemeStore } from '../../store/themeStore.js';
 import { authApi } from '../../api/auth.js';
 import { SCAPE_EASE } from '../ui/MotionPrimitives.js';
 import { BrandLogo } from '../ui/BrandLogo.js';
+import { CommandPalette } from './CommandPalette.js';
 
 interface NavbarProps {
   onToggleSidebar?: () => void;
   isSidebarOpen?: boolean;
-  onToggleRail?: () => void;
-  railCollapsed?: boolean;
+  commandOpen?: boolean;
+  commandQuery?: string;
+  onCommandQueryChange?: (value: string) => void;
   onOpenCommandPalette?: () => void;
-}
-
-const ROUTE_TITLES: Record<string, string> = {
-  '/dashboard': 'Dashboard',
-  '/services': 'Service catalog',
-  '/services/new': 'Create service',
-  '/costs': 'Cost dashboard',
-  '/history': 'Service history',
-  '/settings': 'Settings',
-  '/profile': 'Settings',
-};
-
-function routeTitle(pathname: string): string {
-  if (ROUTE_TITLES[pathname]) return ROUTE_TITLES[pathname];
-  if (pathname.endsWith('/costs')) return 'Service costs';
-  if (pathname.startsWith('/services/')) return 'Service details';
-  return 'Workspace';
+  onCloseCommandPalette?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   onToggleSidebar,
   isSidebarOpen = false,
-  onToggleRail,
-  railCollapsed = false,
+  commandOpen = false,
+  commandQuery = '',
+  onCommandQueryChange,
   onOpenCommandPalette,
+  onCloseCommandPalette,
 }) => {
   const { user, logout } = useAuthStore();
   const { resolvedTheme, toggleTheme } = useThemeStore();
   const [menuOpen, setMenuOpen] = useState(false);
+  const searchWrapRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
-  const location = useLocation();
   const shouldReduce = useReducedMotion();
+
+  useEffect(() => {
+    if (commandOpen && window.innerWidth >= 768) {
+      searchInputRef.current?.focus();
+    }
+  }, [commandOpen]);
+
+  useEffect(() => {
+    if (!commandOpen) return undefined;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !searchWrapRef.current?.contains(event.target)) {
+        onCloseCommandPalette?.();
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [commandOpen, onCloseCommandPalette]);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -105,38 +110,74 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         <Link to={user ? '/dashboard' : '/login'} className="topbar__brand" aria-label="SCAPE home">
           <BrandLogo className="w-[88px] sm:w-[104px]" />
-          <span className="topbar__brand-rule" aria-hidden="true" />
         </Link>
-
-        {user && (
-          <>
-            <button
-              type="button"
-              onClick={onToggleRail}
-              className="topbar__rail-button gpu-interactive hidden md:grid"
-              aria-label={railCollapsed ? 'Expand navigation rail' : 'Collapse navigation rail'}
-              title={railCollapsed ? 'Expand navigation rail' : 'Collapse navigation rail'}
-            >
-              <motion.span animate={{ rotate: railCollapsed ? 0 : 180 }} transition={{ duration: shouldReduce ? 0 : 0.2, ease: SCAPE_EASE }}>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </motion.span>
-            </button>
-            <nav className="topbar__breadcrumb" aria-label="Breadcrumb">
-              <span>Workspace</span>
-              <span className="topbar__breadcrumb-separator" aria-hidden="true">/</span>
-              <span className="topbar__breadcrumb-current" aria-current="page">{routeTitle(location.pathname)}</span>
-            </nav>
-          </>
-        )}
       </div>
 
-      <div className="topbar__center">
+      <div className="topbar__center" ref={searchWrapRef}>
         {user && onOpenCommandPalette && (
-          <button type="button" onClick={onOpenCommandPalette} aria-label="Open command palette" className="topbar__command gpu-interactive">
-            <Search className="topbar__command-icon" aria-hidden="true" />
-            <span className="topbar__command-copy">Search services, pages, and actions</span>
-            <kbd className="topbar__command-key"><Command className="h-3 w-3" /> K</kbd>
-          </button>
+          <>
+            <div
+              className={`topbar__command hidden md:flex ${commandOpen ? 'is-open' : ''}`}
+              onClick={() => {
+                onOpenCommandPalette();
+                searchInputRef.current?.focus();
+              }}
+            >
+              <Search className="topbar__command-icon" aria-hidden="true" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={commandQuery}
+                onFocus={onOpenCommandPalette}
+                onChange={(event) => {
+                  onCommandQueryChange?.(event.target.value);
+                  if (!commandOpen) onOpenCommandPalette();
+                }}
+                placeholder="Search services, pages, and actions"
+                className="topbar__command-input"
+                aria-label="Search services, pages, and actions"
+                aria-expanded={commandOpen}
+                aria-controls="command-results"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              {commandOpen && commandQuery ? (
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onCommandQueryChange?.('');
+                    searchInputRef.current?.focus();
+                  }}
+                  aria-label="Clear search"
+                  className="topbar__command-clear"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : (
+                <kbd className="topbar__command-key"><Command className="h-3 w-3" /> K</kbd>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              aria-label="Open command palette"
+              className="topbar__command md:hidden gpu-interactive"
+            >
+              <Search className="topbar__command-icon" aria-hidden="true" />
+            </button>
+
+            <CommandPalette
+              open={commandOpen}
+              query={commandQuery}
+              onQueryChange={(value) => onCommandQueryChange?.(value)}
+              onClose={() => {
+                onCloseCommandPalette?.();
+                searchInputRef.current?.blur();
+              }}
+            />
+          </>
         )}
       </div>
 

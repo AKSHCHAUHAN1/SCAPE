@@ -280,22 +280,32 @@ export async function syncDailyCosts() {
       dailyServiceCosts.set(key, current);
     }
 
+    let syncedCount = 0;
     for (const dailyCost of dailyServiceCosts.values()) {
-      await upsertCostRecord({
-        serviceId: dailyCost.serviceId,
-        periodStart: dailyCost.periodStart,
-        periodEnd: dailyCost.periodEnd,
-        amountUsd: dailyCost.amountUsd,
-        currency: 'USD',
-        awsServices: [...dailyCost.awsServices],
-        awsServiceCosts: [...dailyCost.awsServiceCosts].map(([serviceName, amountUsd]) => ({
-          serviceName,
-          amountUsd,
-        })),
-      });
+      try {
+        await upsertCostRecord({
+          serviceId: dailyCost.serviceId,
+          periodStart: dailyCost.periodStart,
+          periodEnd: dailyCost.periodEnd,
+          amountUsd: dailyCost.amountUsd,
+          currency: 'USD',
+          awsServices: [...dailyCost.awsServices],
+          awsServiceCosts: [...dailyCost.awsServiceCosts].map(([serviceName, amountUsd]) => ({
+            serviceName,
+            amountUsd,
+          })),
+        });
+        syncedCount += 1;
+      } catch (err: any) {
+        if (err?.code === '23503' || err?.code === '22P02') {
+          logger.debug({ serviceId: dailyCost.serviceId, code: err.code }, 'Skipping Cost Explorer record for unknown or deleted service');
+          continue;
+        }
+        throw err;
+      }
     }
-    logger.info({ count: dailyServiceCosts.size }, 'Synced AWS Cost Explorer records');
-    return dailyServiceCosts.size;
+    logger.info({ count: syncedCount }, 'Synced AWS Cost Explorer records');
+    return syncedCount;
   }
 
   return 0;

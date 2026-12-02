@@ -38,20 +38,16 @@ describe('CommandPalette Component', () => {
     } as any);
   });
 
-  it('renders centered dialog with clickable ESC button, filters results, and closes cleanly', () => {
+  it('renders an inline dropdown menu, filters by query, and handles keyboard navigation', () => {
     const onClose = vi.fn();
     render(
       <MemoryRouter>
-        <CommandPalette open onClose={onClose} />
+        <CommandPalette open query="payments" onClose={onClose} />
       </MemoryRouter>,
     );
 
-    const dialog = screen.getByRole('dialog', { name: 'Command palette' });
-    expect(dialog.style.getPropertyValue('--command-left')).toBe('');
-    expect(dialog.style.getPropertyValue('--command-top')).toBe('');
-
-    const input = screen.getByLabelText('Search commands and services');
-    fireEvent.change(input, { target: { value: 'payments' } });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Search menu' })).toHaveClass('command-menu');
     expect(screen.getByRole('option', { name: /payments-api/i })).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: 'Enter' });
@@ -59,7 +55,7 @@ describe('CommandPalette Component', () => {
     expect(onClose).toHaveBeenCalled();
 
     onClose.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: 'Close command palette (Escape)' }));
+    fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

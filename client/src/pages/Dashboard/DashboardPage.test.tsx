@@ -73,7 +73,7 @@ describe('DashboardPage Component', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('alert')).toHaveTextContent("Platform metrics couldn't be loaded");
+    expect(screen.getByRole('alert')).toHaveTextContent('Platform metrics could not be loaded.');
     expect(screen.getByText('Total Services').closest('div.relative')).toHaveTextContent(/Total Services[\s\S]*—/);
     expect(screen.getByText('Deployments').closest('div.relative')).toHaveTextContent('Metrics unavailable');
     expect(screen.queryByText('No deployment history')).not.toBeInTheDocument();
@@ -211,9 +211,9 @@ describe('DashboardPage Component', () => {
       </MemoryRouter>,
     );
 
-    // Verify Platform status header
-    expect(screen.getByText('All systems operational')).toBeInTheDocument();
-    expect(screen.getAllByText(/12d 4h 32m/).length).toBeGreaterThan(0);
+    // Verify Platform dashboard header & live pipeline indicator
+    expect(screen.getByText('Infrastructure Command')).toBeInTheDocument();
+    expect(screen.getByText('Pipeline active')).toBeInTheDocument();
 
     // Verify KPI metric values
     expect(screen.getByText('Total Services')).toBeInTheDocument();

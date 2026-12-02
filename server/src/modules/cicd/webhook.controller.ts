@@ -91,27 +91,30 @@ export async function handleGitHubWebhook(
     const signature = req.headers['x-hub-signature-256'] as string;
     const secret = config.github.webhookSecret || process.env.GITHUB_WEBHOOK_SECRET;
 
-    // ── Signature verification ──
-    if (secret) {
-      // Use raw body if available, otherwise fall back to JSON.stringify
-      const payload = (req as any).rawBody || JSON.stringify(req.body);
+    // ── Signature verification (fail-closed) ──
+    if (!secret) {
+      logger.error({ deliveryId, event }, 'GitHub webhook rejected: GITHUB_WEBHOOK_SECRET is not configured');
+      return res.status(401).json({ error: 'Webhook signature verification is not configured' });
+    }
 
-      if (!verifySignature(payload, signature, secret)) {
-        logger.warn(
-          { deliveryId, event, ip: req.ip },
-          'GitHub webhook HMAC signature verification failed',
-        );
+    // Use raw body if available, otherwise fall back to JSON.stringify
+    const payload = (req as any).rawBody || JSON.stringify(req.body);
 
-        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deliveryId || '');
-        await logAction({
-          action: 'webhook.signature_failed',
-          resourceType: 'webhook',
-          resourceId: isUuid ? deliveryId : undefined,
-          payload: { actor: 'system', deliveryId: deliveryId || 'unknown', event, ip: req.ip },
-        });
+    if (!verifySignature(payload, signature, secret)) {
+      logger.warn(
+        { deliveryId, event, ip: req.ip },
+        'GitHub webhook HMAC signature verification failed',
+      );
 
-        return res.status(401).json({ error: 'Invalid webhook signature' });
-      }
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deliveryId || '');
+      await logAction({
+        action: 'webhook.signature_failed',
+        resourceType: 'webhook',
+        resourceId: isUuid ? deliveryId : undefined,
+        payload: { actor: 'system', deliveryId: deliveryId || 'unknown', event, ip: req.ip },
+      });
+
+      return res.status(401).json({ error: 'Invalid webhook signature' });
     }
 
     logger.debug({ event, deliveryId }, 'GitHub webhook received');
@@ -225,8 +228,12 @@ async function handleWorkflowRunEvent(
     } else {
       const inserted = await query(
         `INSERT INTO deployments
-           (service_id, triggered_by, github_run_id, status, commit_sha, branch, started_at)
-         VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $4 = 'running' THEN NOW() ELSE NULL END)
+           (service_id, triggered_by, github_run_id, status, commit_sha, branch, started_at, completed_at)
+         VALUES (
+           $1, $2, $3, $4, $5, $6,
+           CASE WHEN $4 = 'running' THEN NOW() ELSE NULL END,
+           CASE WHEN $4 IN ('succeeded', 'failed') THEN NOW() ELSE NULL END
+         )
          RETURNING id`,
         [service.id, service.owner_id, runId, deploymentStatus, commitSha, branch],
       );

@@ -47,7 +47,6 @@ export const CostChart: React.FC<CostChartProps> = ({
   const formatCurrency = (value: number) => new Intl.NumberFormat(undefined, {
     style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 4,
   }).format(value);
-  const maxServiceCost = Math.max(0, ...serviceBreakdown.map((item) => Math.abs(item.amountUsd)));
 
   const monthlyTooltip = ({ active, payload }: TooltipProps<number, string>) => {
     if (!active || !payload?.length) return null;
@@ -115,7 +114,7 @@ export const CostChart: React.FC<CostChartProps> = ({
           <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-text-muted">Resource mix</p>
           <h3 className="mt-1 font-display text-lg font-bold tracking-tight text-text">AWS service groups</h3>
         </div>
-        <div className="h-64 w-full" aria-label="AWS Cost Explorer amounts grouped by service">
+        <div className="h-64 w-full" role="img" aria-label="AWS Cost Explorer amounts grouped by service">
           {serviceBreakdown.length === 0 ? (
             <div className="flex h-full items-center justify-center border-y border-dashed border-border px-4 text-center text-xs text-text-muted">No exact AWS service-group breakdown is available for these records.</div>
           ) : (
@@ -130,16 +129,19 @@ export const CostChart: React.FC<CostChartProps> = ({
             </ResponsiveContainer>
           )}
         </div>
-        {serviceBreakdown.length > 0 && (
-          <ul className="mt-3 grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-            {serviceBreakdown.slice(0, 4).map((item) => (
-              <li key={item.serviceName} className="flex min-w-0 items-center justify-between gap-2 text-[10px]">
-                <span className="truncate text-text-muted">{item.serviceName}</span>
-                <span className="shrink-0 font-mono text-text-secondary tabular-nums">{maxServiceCost ? ((Math.abs(item.amountUsd) / maxServiceCost) * 100).toFixed(0) : 0}%</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        {serviceBreakdown.length > 0 && (() => {
+          const totalServiceCost = serviceBreakdown.reduce((sum, item) => sum + Math.abs(item.amountUsd), 0);
+          return (
+            <ul className="mt-3 grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              {serviceBreakdown.slice(0, 4).map((item) => (
+                <li key={item.serviceName} className="flex min-w-0 items-center justify-between gap-2 text-[10px]">
+                  <span className="truncate text-text-muted">{item.serviceName}</span>
+                  <span className="shrink-0 font-mono text-text-secondary tabular-nums">{totalServiceCost ? ((Math.abs(item.amountUsd) / totalServiceCost) * 100).toFixed(0) : 0}%</span>
+                </li>
+              ))}
+            </ul>
+          );
+        })()}
       </section>
     </div>
   );

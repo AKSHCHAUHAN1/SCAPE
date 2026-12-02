@@ -273,6 +273,44 @@ export class TerraformRunner {
    * 1. Send SIGTERM after timeoutMs
    * 2. If process doesn't exit within 10s, send SIGKILL
    */
+  private buildChildEnv(extraEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    const allowedPrefixes = ['AWS_', 'TF_'];
+    const allowedKeys = new Set([
+      'PATH',
+      'HOME',
+      'USER',
+      'TMPDIR',
+      'TEMP',
+      'TMP',
+      'TERM',
+      'LANG',
+      'LC_ALL',
+      'SSL_CERT_FILE',
+      'SSL_CERT_DIR',
+      'HTTP_PROXY',
+      'HTTPS_PROXY',
+      'NO_PROXY',
+      'http_proxy',
+      'https_proxy',
+      'no_proxy',
+    ]);
+
+    const cleanEnv: NodeJS.ProcessEnv = {};
+    for (const [key, value] of Object.entries(process.env)) {
+      if (value === undefined) continue;
+      if (allowedKeys.has(key) || allowedPrefixes.some((prefix) => key.startsWith(prefix))) {
+        cleanEnv[key] = value;
+      }
+    }
+
+    return {
+      ...cleanEnv,
+      ...extraEnv,
+      TF_IN_AUTOMATION: 'true',
+      TF_PLUGIN_CACHE_DIR: PLUGIN_CACHE_DIR,
+    };
+  }
+
   private exec(
     command: string,
     args: string[],
@@ -280,12 +318,7 @@ export class TerraformRunner {
     timeoutMs: number,
   ): Promise<{ stdout: string; stderr: string; combined: string }> {
     return new Promise((resolve, reject) => {
-      const childEnv = {
-        ...process.env,
-        ...env,
-        TF_IN_AUTOMATION: 'true',
-        TF_PLUGIN_CACHE_DIR: PLUGIN_CACHE_DIR,
-      };
+      const childEnv = this.buildChildEnv(env);
 
       const child: ChildProcess = spawn(getTerraformBinary(), [command, ...args], {
         cwd: this.moduleDir,
@@ -300,9 +333,11 @@ export class TerraformRunner {
       child.stderr?.on('data', (chunk: Buffer) => stderrChunks.push(chunk));
 
       let killed = false;
+      let exited = false;
       let killReason = '';
+      let killTimer: NodeJS.Timeout | undefined;
 
-      // Timeout: SIGTERM first, then SIGKILL after 10s
+      // Timeout: SIGTERM first, then SIGKILL after 10s if still alive
       const timer = setTimeout(() => {
         killed = true;
         killReason = `Terraform ${command} timed out after ${timeoutMs}ms`;
@@ -310,9 +345,8 @@ export class TerraformRunner {
 
         child.kill('SIGTERM');
 
-        // Force kill after 10 seconds if still alive
-        setTimeout(() => {
-          if (!child.killed) {
+        killTimer = setTimeout(() => {
+          if (!exited) {
             logger.warn({ command }, 'Terraform process did not exit after SIGTERM, sending SIGKILL');
             child.kill('SIGKILL');
           }
@@ -320,7 +354,9 @@ export class TerraformRunner {
       }, timeoutMs);
 
       child.on('close', (code) => {
+        exited = true;
         clearTimeout(timer);
+        if (killTimer) clearTimeout(killTimer);
 
         const stdout = Buffer.concat(stdoutChunks).toString('utf-8');
         const stderr = Buffer.concat(stderrChunks).toString('utf-8');

@@ -26,6 +26,8 @@ import { SCAPE_EASE } from '../ui/MotionPrimitives.js';
 
 interface CommandPaletteProps {
   open: boolean;
+  query?: string;
+  onQueryChange?: (value: string) => void;
   onClose: () => void;
 }
 
@@ -71,23 +73,25 @@ function fuzzyScore(value: string, query: string): number | null {
   return total;
 }
 
-const CommandPaletteInner: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+const CommandPaletteInner: React.FC<{
+  query: string;
+  onQueryChange?: (value: string) => void;
+  onClose: () => void;
+}> = ({ query, onQueryChange, onClose }) => {
   const navigate = useNavigate();
   const shouldReduce = useReducedMotion();
   const { resolvedTheme, toggleTheme } = useThemeStore();
   const { data: services = [] } = useServices();
   const costSync = useTriggerCostSync();
-  const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const mobileInputRef = useRef<HTMLInputElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    inputRef.current?.focus();
-    return () => previousFocusRef.current?.focus();
+    if (window.innerWidth < 768) {
+      mobileInputRef.current?.focus();
+    }
   }, []);
 
   const items = useMemo<PaletteItem[]>(() => {
@@ -217,56 +221,36 @@ const CommandPaletteInner: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const activeItemId = items[safeActiveIndex] ? `command-option-${items[safeActiveIndex].id}` : undefined;
 
   return (
-    <div className="command-overlay">
-      <motion.button
-        type="button"
-        aria-label="Close command palette"
-        onClick={onClose}
-        initial={shouldReduce ? false : { opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.25, ease: SCAPE_EASE }}
-        className="command-overlay__scrim"
-      />
-      <motion.section
-        role="dialog"
-        aria-modal="true"
-        aria-label="Command palette"
-        initial={shouldReduce ? false : { opacity: 0, y: -10, scale: 0.985 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={shouldReduce ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.99 }}
-        transition={{ duration: 0.28, ease: SCAPE_EASE }}
-        className="command-palette"
-      >
-        <div className="command-palette__search-row">
-          <Search className="command-palette__search-icon" aria-hidden="true" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search services, pages, or actions…"
-            className="command-palette__input"
-            aria-label="Search commands and services"
-            aria-controls="command-results"
-            aria-activedescendant={activeItemId}
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close command palette (Escape)"
-            className="command-palette__escape"
-          >
-            ESC
-          </button>
-          <button type="button" onClick={onClose} aria-label="Close command palette" className="command-palette__close"><X className="h-4 w-4" /></button>
-        </div>
+    <motion.div
+      role="region"
+      aria-label="Search menu"
+      initial={shouldReduce ? false : { opacity: 0, y: -6, scale: 0.99 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={shouldReduce ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.99 }}
+      transition={{ duration: 0.18, ease: SCAPE_EASE }}
+      className="command-menu"
+    >
+      <div className="command-palette__search-row md:hidden">
+        <Search className="command-palette__search-icon" aria-hidden="true" />
+        <input
+          ref={mobileInputRef}
+          type="text"
+          value={query}
+          onChange={(event) => onQueryChange?.(event.target.value)}
+          placeholder="Search services, pages, or actions…"
+          className="command-palette__input"
+          aria-label="Search commands and services"
+          aria-controls="command-results"
+          aria-activedescendant={activeItemId}
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <button type="button" onClick={onClose} aria-label="Close search menu" className="command-palette__close"><X className="h-4 w-4" /></button>
+      </div>
 
-        {feedback && <div className="command-palette__feedback" role="status">{feedback}</div>}
+      {feedback && <div className="command-palette__feedback" role="status">{feedback}</div>}
 
-        <div id="command-results" className="command-palette__results scape-scrollbar" role="listbox" aria-label="Matching commands">
+      <div id="command-results" className="command-palette__results scape-scrollbar" role="listbox" aria-label="Matching commands">
           {grouped.length === 0 ? (
             <div className="command-palette__empty">
               <span className="command-palette__empty-glyph"><Search className="h-4 w-4" /></span>
@@ -309,16 +293,17 @@ const CommandPaletteInner: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           ))}
         </div>
 
-        <div className="command-palette__footer">
-          <span><kbd>↑</kbd><kbd>↓</kbd> to navigate</span>
-          <span><kbd>↵</kbd> to open</span>
-          <span className="command-palette__footer-brand"><Command className="h-3 w-3" /> SCAPE / COMMAND</span>
-        </div>
-      </motion.section>
-    </div>
+      <div className="command-palette__footer">
+        <span><kbd>↑</kbd><kbd>↓</kbd> to navigate</span>
+        <span><kbd>↵</kbd> to open</span>
+        <span className="command-palette__footer-brand"><Command className="h-3 w-3" /> SCAPE / COMMAND</span>
+      </div>
+    </motion.div>
   );
 };
 
-export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose }) => (
-  <AnimatePresence>{open && <CommandPaletteInner onClose={onClose} />}</AnimatePresence>
+export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, query = '', onQueryChange, onClose }) => (
+  <AnimatePresence>
+    {open && <CommandPaletteInner query={query} onQueryChange={onQueryChange} onClose={onClose} />}
+  </AnimatePresence>
 );

@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
 import { pool, query } from '../../database/index.js';
 import { redisConnection } from '../../queue/index.js';
 import { logger } from '../../utils/logger.js';
@@ -48,125 +48,133 @@ export async function getReady(_req: Request, res: Response): Promise<void> {
  * Extended platform health metrics for the dashboard.
  * Returns live counts, uptime, queue status, and recent activity.
  */
-export async function getMetrics(req: Request, res: Response): Promise<void> {
-  const uptimeMs = Date.now() - SERVER_START_TIME;
-  const ownerId = req.user!.userId;
+export async function getMetrics(req: Request, res: Response, next?: NextFunction): Promise<void> {
+  try {
+    const uptimeMs = Date.now() - SERVER_START_TIME;
+    const ownerId = req.user!.userId;
 
-  const [
-    servicesRes,
-    activeServicesRes,
-    pendingServicesRes,
-    failedServicesRes,
-    deploymentsRes,
-    recentDeploymentsRes,
-    activeJobsRes,
-    costTotalRes,
-    queueHealth,
-  ] = await Promise.all([
-    query("SELECT COUNT(*) AS total FROM services WHERE owner_id = $1 AND status <> 'decommissioned'", [ownerId]),
-    query("SELECT COUNT(*) AS total FROM services WHERE owner_id = $1 AND status = 'active'", [ownerId]),
-    query("SELECT COUNT(*) AS total FROM services WHERE owner_id = $1 AND status IN ('pending','provisioning','decommissioning')", [ownerId]),
-    query("SELECT COUNT(*) AS total FROM services WHERE owner_id = $1 AND status = 'failed'", [ownerId]),
-    query(
-      `SELECT COUNT(*) AS total FROM deployments d
-       JOIN services s ON s.id = d.service_id
-       WHERE s.owner_id = $1 AND s.status <> 'decommissioned'`,
-      [ownerId],
-    ),
-    query(
-      `SELECT d.id, d.service_id, d.status, d.branch, d.commit_sha, d.started_at, d.completed_at, s.name AS service_name
-       FROM deployments d
-       JOIN services s ON s.id = d.service_id
-       WHERE s.owner_id = $1 AND s.status <> 'decommissioned'
-       ORDER BY d.created_at DESC
-       LIMIT 10`,
-      [ownerId],
-    ),
-    query(
-      `SELECT COUNT(*) AS total FROM provisioning_jobs j
-       JOIN services s ON s.id = j.service_id
-       WHERE s.owner_id = $1 AND s.status <> 'decommissioned' AND j.status IN ('queued','running')`,
-      [ownerId],
-    ),
-    query(
-      `SELECT COUNT(*) AS count, SUM(c.amount_usd) AS total FROM cost_records c
-       JOIN services s ON s.id = c.service_id
-       WHERE s.owner_id = $1 AND s.status <> 'decommissioned'`,
-      [ownerId],
-    ),
-    redisConnection.ping(),
-  ]);
+    const [
+      servicesRes,
+      activeServicesRes,
+      pendingServicesRes,
+      failedServicesRes,
+      deploymentsRes,
+      recentDeploymentsRes,
+      activeJobsRes,
+      costTotalRes,
+      queueHealth,
+    ] = await Promise.all([
+      query("SELECT COUNT(*) AS total FROM services WHERE owner_id = $1 AND status <> 'decommissioned'", [ownerId]),
+      query("SELECT COUNT(*) AS total FROM services WHERE owner_id = $1 AND status = 'active'", [ownerId]),
+      query("SELECT COUNT(*) AS total FROM services WHERE owner_id = $1 AND status IN ('pending','provisioning','decommissioning')", [ownerId]),
+      query("SELECT COUNT(*) AS total FROM services WHERE owner_id = $1 AND status = 'failed'", [ownerId]),
+      query(
+        `SELECT COUNT(*) AS total FROM deployments d
+         JOIN services s ON s.id = d.service_id
+         WHERE s.owner_id = $1 AND s.status <> 'decommissioned'`,
+        [ownerId],
+      ),
+      query(
+        `SELECT d.id, d.service_id, d.status, d.branch, d.commit_sha, d.started_at, d.completed_at, s.name AS service_name
+         FROM deployments d
+         JOIN services s ON s.id = d.service_id
+         WHERE s.owner_id = $1 AND s.status <> 'decommissioned'
+         ORDER BY d.created_at DESC
+         LIMIT 10`,
+        [ownerId],
+      ),
+      query(
+        `SELECT COUNT(*) AS total FROM provisioning_jobs j
+         JOIN services s ON s.id = j.service_id
+         WHERE s.owner_id = $1 AND s.status <> 'decommissioned' AND j.status IN ('queued','running')`,
+        [ownerId],
+      ),
+      query(
+        `SELECT COUNT(*) AS count, SUM(c.amount_usd) AS total FROM cost_records c
+         JOIN services s ON s.id = c.service_id
+         WHERE s.owner_id = $1 AND s.status <> 'decommissioned'`,
+        [ownerId],
+      ),
+      redisConnection.ping(),
+    ]);
 
-  const get = (result: { rows: Array<Record<string, unknown>> }, field = 'total') =>
-    Number(result.rows[0][field]);
-  const recentDeployments = recentDeploymentsRes.rows.map((d: any) => ({
-    id: d.id,
-    serviceId: d.service_id,
-    status: d.status,
-    branch: d.branch,
-    commitSha: d.commit_sha,
-    serviceName: d.service_name,
-    startedAt: d.started_at,
-    completedAt: d.completed_at,
-    durationMs:
-      d.started_at && d.completed_at
-        ? new Date(d.completed_at).getTime() - new Date(d.started_at).getTime()
-        : null,
-  }));
-
-  const successRateRes = await query<{ status: string; cnt: string }>(
-    `SELECT status, COUNT(*) AS cnt
-     FROM (
-       SELECT d.status FROM deployments d
-       JOIN services s ON s.id = d.service_id
-       WHERE s.owner_id = $1 AND s.status <> 'decommissioned'
-       ORDER BY d.created_at DESC LIMIT 20
-     ) sub
-     GROUP BY status`,
-    [ownerId],
-  );
-
-  const statusCounts: Record<string, number> = {};
-  for (const row of successRateRes.rows) {
-    statusCounts[row.status] = Number(row.cnt);
-  }
-  const totalRecent = Object.values(statusCounts).reduce((a, b) => a + b, 0);
-  const successRate = totalRecent > 0
-    ? Math.round(((statusCounts['succeeded'] || 0) / totalRecent) * 100)
-    : null;
-  const queueHealthy = queueHealth === 'PONG';
-
-  res.json({
-    status: queueHealthy ? 'healthy' : 'degraded',
-    uptimeMs,
-    uptimeFormatted: formatUptime(uptimeMs),
-    timestamp: new Date().toISOString(),
-    platform: {
-      services: {
-        total: get(servicesRes),
-        active: get(activeServicesRes),
-        pending: get(pendingServicesRes),
-        failed: get(failedServicesRes),
-      },
-      deployments: {
-        total: get(deploymentsRes),
-        activeJobs: get(activeJobsRes),
-        successRate,
-        recentDeployments,
-      },
-      cost: {
-        totalSpendUsd: get(costTotalRes, 'count') > 0
-          ? parseFloat(Number(get(costTotalRes, 'total')).toFixed(2))
+    const get = (result: { rows: Array<Record<string, unknown>> }, field = 'total') =>
+      Number(result.rows[0][field]);
+    const recentDeployments = recentDeploymentsRes.rows.map((d: any) => ({
+      id: d.id,
+      serviceId: d.service_id,
+      status: d.status,
+      branch: d.branch,
+      commitSha: d.commit_sha,
+      serviceName: d.service_name,
+      startedAt: d.started_at,
+      completedAt: d.completed_at,
+      durationMs:
+        d.started_at && d.completed_at
+          ? new Date(d.completed_at).getTime() - new Date(d.started_at).getTime()
           : null,
+    }));
+
+    const successRateRes = await query<{ status: string; cnt: string }>(
+      `SELECT status, COUNT(*) AS cnt
+       FROM (
+         SELECT d.status FROM deployments d
+         JOIN services s ON s.id = d.service_id
+         WHERE s.owner_id = $1 AND s.status <> 'decommissioned'
+         ORDER BY d.created_at DESC LIMIT 20
+       ) sub
+       GROUP BY status`,
+      [ownerId],
+    );
+
+    const statusCounts: Record<string, number> = {};
+    for (const row of successRateRes.rows) {
+      statusCounts[row.status] = Number(row.cnt);
+    }
+    const totalRecent = Object.values(statusCounts).reduce((a, b) => a + b, 0);
+    const successRate = totalRecent > 0
+      ? Math.round(((statusCounts['succeeded'] || 0) / totalRecent) * 100)
+      : null;
+    const queueHealthy = queueHealth === 'PONG';
+
+    res.json({
+      status: queueHealthy ? 'healthy' : 'degraded',
+      uptimeMs,
+      uptimeFormatted: formatUptime(uptimeMs),
+      timestamp: new Date().toISOString(),
+      platform: {
+        services: {
+          total: get(servicesRes),
+          active: get(activeServicesRes),
+          pending: get(pendingServicesRes),
+          failed: get(failedServicesRes),
+        },
+        deployments: {
+          total: get(deploymentsRes),
+          activeJobs: get(activeJobsRes),
+          successRate,
+          recentDeployments,
+        },
+        cost: {
+          totalSpendUsd: get(costTotalRes, 'count') > 0
+            ? parseFloat(Number(get(costTotalRes, 'total')).toFixed(2))
+            : null,
+        },
+        infrastructure: {
+          database: 'healthy',
+          api: 'healthy',
+          provisioningQueue: queueHealthy ? 'operational' : 'unreachable',
+          costSync: 'scheduled',
+        },
       },
-      infrastructure: {
-        database: 'healthy',
-        api: 'healthy',
-        provisioningQueue: queueHealthy ? 'operational' : 'unreachable',
-        costSync: 'scheduled',
-      },
-    },
-  });
+    });
+  } catch (err) {
+    if (next) {
+      next(err);
+      return;
+    }
+    throw err;
+  }
 }
 
 function formatUptime(ms: number): string {

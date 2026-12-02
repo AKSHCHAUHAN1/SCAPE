@@ -8,17 +8,22 @@ import {
 } from 'lucide-react';
 import type { User } from '../../types/index.js';
 import { useUpdateUserProfile } from '../../hooks/useSettings.js';
+import { SelectMenu } from '../../components/ui/SelectMenu.js';
 import { getApiErrorMessage } from '../../utils/index.js';
 import {
+  AWS_REGIONS,
+  EC2_CATEGORIES,
   EC2_INSTANCE_OPTIONS,
+  getEc2CategoryForType,
   isSupportedEc2InstanceType,
+  POPULAR_AWS_REGIONS,
+  type Ec2Category,
 } from '../../utils/serviceAdvisor.js';
 
 interface SettingsAwsSectionProps {
   profile: User | null;
 }
 
-const COMMON_AWS_REGIONS = ['ap-south-1', 'us-east-1', 'us-west-2', 'eu-west-1'];
 const ENVIRONMENTS = ['development', 'staging', 'production'] as const;
 
 export const SettingsAwsSection: React.FC<SettingsAwsSectionProps> = ({ profile }) => {
@@ -132,23 +137,27 @@ export const SettingsAwsSection: React.FC<SettingsAwsSectionProps> = ({ profile 
             <Globe className="h-3.5 w-3.5 text-secondary" />
             <span>Default AWS region</span>
           </label>
-          <input
+          <SelectMenu
             id="settings-aws-region"
-            type="text"
-            value={defaultRegion}
-            onChange={(e) => setDefaultRegion(e.target.value.toLowerCase())}
-            placeholder="e.g. ap-south-1"
-            aria-invalid={!isRegionValid}
-            className="min-h-11 w-full rounded-sm border border-border bg-surface px-3.5 py-2.5 font-mono text-sm text-text placeholder:text-text-muted outline-none focus:border-primary"
+            ariaLabel="Default AWS region"
+            value={trimmedRegion}
+            triggerClassName="font-mono"
+            onChange={(val) => setDefaultRegion(val)}
+            options={[
+              ...(trimmedRegion && !AWS_REGIONS.some((r) => r.code === trimmedRegion)
+                ? [{ value: trimmedRegion, label: trimmedRegion }]
+                : []),
+              ...AWS_REGIONS.map((r) => ({ value: r.code, label: r.label })),
+            ]}
           />
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-text-muted">Presets:</span>
-            {COMMON_AWS_REGIONS.map((region) => (
+            <span className="text-[11px] text-text-muted">Popular:</span>
+            {POPULAR_AWS_REGIONS.map((region) => (
               <button
                 key={region}
                 type="button"
                 onClick={() => setDefaultRegion(region)}
-                className={`gpu-interactive rounded-sm border px-2 py-1 font-mono text-[11px] ${
+                className={`gpu-interactive rounded-full border px-2.5 py-1 font-mono text-[11px] ${
                   trimmedRegion === region
                     ? 'border-primary bg-primary/10 font-semibold text-primary'
                     : 'border-border bg-bg-secondary text-text-secondary hover:text-text'
@@ -188,38 +197,38 @@ export const SettingsAwsSection: React.FC<SettingsAwsSectionProps> = ({ profile 
         {/* Default EC2 Instance */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="settings-aws-ec2-select" className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-text">
+            <label htmlFor="settings-aws-ec2-category" className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-text">
               <Server className="h-3.5 w-3.5 text-secondary" />
-              <span>EC2 instance catalog</span>
+              <span>EC2 instance category</span>
             </label>
-            <select
-              id="settings-aws-ec2-select"
-              value={EC2_INSTANCE_OPTIONS.some((opt) => opt.type === trimmedInstance) ? trimmedInstance : ''}
-              onChange={(e) => setDefaultEc2InstanceType(e.target.value)}
-              className="min-h-11 w-full rounded-sm border border-border bg-surface px-3.5 py-2.5 text-sm text-text outline-none focus:border-primary"
-            >
-              <option value="">Custom or unset</option>
-              {EC2_INSTANCE_OPTIONS.map((opt) => (
-                <option key={opt.type} value={opt.type}>
-                  {opt.type} · {opt.vcpu} vCPU / {opt.memoryGiB} GiB ({opt.useCase})
-                </option>
-              ))}
-            </select>
+            <SelectMenu
+              id="settings-aws-ec2-category"
+              ariaLabel="EC2 instance category"
+              value={getEc2CategoryForType(trimmedInstance || 't3.micro')}
+              onChange={(cat) => {
+                const first = EC2_INSTANCE_OPTIONS.find((opt) => opt.category === (cat as Ec2Category));
+                if (first) setDefaultEc2InstanceType(first.type);
+              }}
+              options={EC2_CATEGORIES.map((cat) => ({ value: cat.id, label: cat.label }))}
+            />
           </div>
 
           <div>
-            <label htmlFor="settings-aws-ec2-input" className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-text">
+            <label htmlFor="settings-aws-ec2-select" className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-text">
               <Cpu className="h-3.5 w-3.5 text-secondary" />
               <span>Default EC2 instance type</span>
             </label>
-            <input
-              id="settings-aws-ec2-input"
-              type="text"
-              value={defaultEc2InstanceType}
-              onChange={(e) => setDefaultEc2InstanceType(e.target.value.toLowerCase())}
-              placeholder="e.g. t3.small"
-              aria-invalid={!isInstanceValid}
-              className="min-h-11 w-full rounded-sm border border-border bg-surface px-3.5 py-2.5 font-mono text-sm text-text placeholder:text-text-muted outline-none focus:border-primary"
+            <SelectMenu
+              id="settings-aws-ec2-select"
+              ariaLabel="Default EC2 instance type"
+              value={trimmedInstance}
+              onChange={(val) => setDefaultEc2InstanceType(val)}
+              options={EC2_INSTANCE_OPTIONS.filter(
+                (opt) => opt.category === getEc2CategoryForType(trimmedInstance || 't3.micro'),
+              ).map((opt) => ({
+                value: opt.type,
+                label: opt.fullName,
+              }))}
             />
           </div>
         </div>

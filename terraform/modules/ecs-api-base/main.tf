@@ -478,7 +478,10 @@ resource "aws_iam_role" "github_deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = local.github_oidc_subject
+          "token.actions.githubusercontent.com:sub" = distinct([
+            "repo:${var.github_repository}:ref:refs/heads/main",
+            local.github_oidc_subject,
+          ])
         }
       }
     }]

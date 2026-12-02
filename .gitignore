@@ -88,5 +88,6 @@ Desktop.ini
 *.pem
 *.key
 *.cert
+dump.rdb
 tmp/
 temp/

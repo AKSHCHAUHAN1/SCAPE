@@ -21,10 +21,11 @@ declare global {
  * JWT authentication middleware.
  * Extracts and verifies the Bearer token from the Authorization header.
  */
-export function authenticate(req: Request, _res: Response, next: NextFunction): void {
+export function authenticate(req: Request, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
 
   if (!authHeader?.startsWith('Bearer ')) {
+    res.setHeader?.('WWW-Authenticate', 'Bearer');
     throw new AppError(401, 'UNAUTHORIZED', 'Missing or invalid authorization header');
   }
 
@@ -35,11 +36,13 @@ export function authenticate(req: Request, _res: Response, next: NextFunction): 
       algorithms: ['RS256'],
     }) as AuthPayload;
     if (payload.tokenUse !== 'access') {
+      res.setHeader?.('WWW-Authenticate', 'Bearer');
       throw new AppError(401, 'UNAUTHORIZED', 'Invalid access token');
     }
     req.user = payload;
     next();
   } catch {
+    res.setHeader?.('WWW-Authenticate', 'Bearer');
     throw new AppError(401, 'UNAUTHORIZED', 'Invalid or expired token');
   }
 }

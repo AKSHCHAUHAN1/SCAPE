@@ -3,7 +3,6 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { Navbar } from './Navbar.js';
 import { Sidebar } from './Sidebar.js';
-import { CommandPalette } from './CommandPalette.js';
 import { ErrorBoundary } from '../ui/ErrorBoundary.js';
 import { useAuthStore } from '../../store/authStore.js';
 import { SCAPE_EASE } from '../ui/MotionPrimitives.js';
@@ -21,10 +20,12 @@ export const Layout: React.FC<LayoutProps> = ({ children, requireAuth = true }) 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState('');
 
   useEffect(() => {
     setMobileNavOpen(false);
     setCommandOpen(false);
+    setCommandQuery('');
   }, [location.pathname]);
 
   useEffect(() => {
@@ -101,9 +102,14 @@ export const Layout: React.FC<LayoutProps> = ({ children, requireAuth = true }) 
       <Navbar
         onToggleSidebar={() => setMobileNavOpen((open) => !open)}
         isSidebarOpen={mobileNavOpen}
-        onToggleRail={() => setRailCollapsed((collapsed) => !collapsed)}
-        railCollapsed={railCollapsed}
+        commandOpen={commandOpen}
+        commandQuery={commandQuery}
+        onCommandQueryChange={setCommandQuery}
         onOpenCommandPalette={() => setCommandOpen(true)}
+        onCloseCommandPalette={() => {
+          setCommandOpen(false);
+          setCommandQuery('');
+        }}
       />
 
       <div className="relative z-10 mx-auto flex min-h-[calc(100vh-64px)] w-full max-w-[1760px]">
@@ -128,8 +134,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, requireAuth = true }) 
           </div>
         </main>
       </div>
-
-      <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} />
     </div>
   );
 };

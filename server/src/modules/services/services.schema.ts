@@ -46,7 +46,9 @@ export const createServiceSchema = z.object({
   includeDatabase: z.boolean().optional(),
   containerPort: z.number().int().min(1).max(65535).optional(),
   healthCheckPath: z.string().trim().min(1).max(255).regex(/^\//, 'Health check path must start with /').optional(),
-  buildCommand: z.string().trim().min(1).max(255).optional(),
+  buildCommand: z.string().trim().min(1).max(255)
+    .regex(/^[^\r\n;&|`$<>]+$/, 'Build command cannot contain newlines or shell operators')
+    .optional(),
   outputDirectory: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9._/-]+$/, 'Enter a valid relative output directory').optional(),
 }).superRefine((input, ctx) => {
   if (input.computeMode === 'ec2' && !input.ec2InstanceType) {

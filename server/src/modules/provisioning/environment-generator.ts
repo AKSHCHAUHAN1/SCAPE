@@ -21,6 +21,16 @@ import type { EnvironmentConfig } from './types.js';
 // Template generators
 // ---------------------------------------------------------------------------
 
+function escapeHclString(value: string): string {
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    .replace(/\$\{/g, '$${')
+    .replace(/%\{/g, '%%{');
+}
+
 function isApiModule(moduleName: string): boolean {
   return moduleName !== 'static-frontend';
 }
@@ -44,12 +54,12 @@ function generateMainTf(cfg: EnvironmentConfig): string {
     ? `
 variable "compute_mode" {
   type    = string
-  default = "${cfg.computeMode || 'fargate'}"
+  default = "${escapeHclString(cfg.computeMode || 'fargate')}"
 }
 
 variable "ec2_instance_type" {
   type    = string
-  default = "${cfg.ec2InstanceType || 't3.small'}"
+  default = "${escapeHclString(cfg.ec2InstanceType || 't3.small')}"
 }
 
 variable "requested_vcpu" {
@@ -69,7 +79,7 @@ variable "container_port" {
 
 variable "health_check_path" {
   type    = string
-  default = "${cfg.healthCheckPath || '/health'}"
+  default = "${escapeHclString(cfg.healthCheckPath || '/health')}"
 }
 
 variable "include_database" {
@@ -135,12 +145,12 @@ variable "github_repository_id" {
 
 variable "region" {
   type    = string
-  default = "${cfg.region}"
+  default = "${escapeHclString(cfg.region)}"
 }
 
 variable "environment" {
   type    = string
-  default = "${cfg.environment}"
+  default = "${escapeHclString(cfg.environment)}"
 }
 
 variable "owner_id" {
