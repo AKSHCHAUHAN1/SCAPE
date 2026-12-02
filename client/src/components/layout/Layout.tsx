@@ -1,7 +1,6 @@
 import React, { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowDownRight, Command } from 'lucide-react';
 import { Navbar } from './Navbar.js';
 import { Sidebar } from './Sidebar.js';
 import { CommandPalette } from './CommandPalette.js';
@@ -126,14 +125,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, requireAuth = true }) 
             >
               <ErrorBoundary>{children}</ErrorBoundary>
             </motion.div>
-            <footer className="mt-12 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-border/80 pt-4 text-[10px] text-text-muted">
-              <a href="https://github.com/AKSHCHAUHAN1/SCAPE" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-text-secondary">
-                <span>Documentation &amp; source</span><ArrowDownRight className="h-3 w-3" />
-              </a>
-              <span className="hidden items-center gap-1.5 font-mono sm:inline-flex">
-                <Command className="h-3 w-3" /> K for command palette
-              </span>
-            </footer>
           </div>
         </main>
       </div>

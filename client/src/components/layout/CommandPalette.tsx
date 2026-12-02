@@ -178,14 +178,16 @@ const CommandPaletteInner: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       .map(({ item }) => item);
   }, [query, services, resolvedTheme, toggleTheme, navigate, onClose, costSync]);
 
+  const safeActiveIndex = items.length ? Math.min(activeIndex, items.length - 1) : 0;
+
   useEffect(() => { setActiveIndex(0); }, [query]);
 
   useEffect(() => {
-    const activeOption = optionRefs.current[activeIndex];
+    const activeOption = optionRefs.current[safeActiveIndex];
     if (typeof activeOption?.scrollIntoView === 'function') {
       activeOption.scrollIntoView({ block: 'nearest' });
     }
-  }, [activeIndex]);
+  }, [safeActiveIndex]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -198,21 +200,21 @@ const CommandPaletteInner: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       } else if (event.key === 'ArrowUp' && items.length) {
         event.preventDefault();
         setActiveIndex((index) => (index - 1 + items.length) % items.length);
-      } else if (event.key === 'Enter' && items[activeIndex]) {
+      } else if (event.key === 'Enter' && items[safeActiveIndex]) {
         event.preventDefault();
-        items[activeIndex].onSelect();
+        items[safeActiveIndex].onSelect();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [items, activeIndex, onClose]);
+  }, [items, safeActiveIndex, onClose]);
 
   const grouped = useMemo(() => GROUP_ORDER.map((group) => ({
     label: group,
     entries: items.flatMap((item, index) => item.group === group ? [{ item, index }] : []),
   })).filter((group) => group.entries.length), [items]);
 
-  const activeItemId = items[activeIndex] ? `command-option-${items[activeIndex].id}` : undefined;
+  const activeItemId = items[safeActiveIndex] ? `command-option-${items[safeActiveIndex].id}` : undefined;
 
   return (
     <div className="command-overlay">
@@ -223,17 +225,17 @@ const CommandPaletteInner: React.FC<{ onClose: () => void }> = ({ onClose }) => 
         initial={shouldReduce ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.3, ease: SCAPE_EASE }}
+        transition={{ duration: 0.25, ease: SCAPE_EASE }}
         className="command-overlay__scrim"
       />
       <motion.section
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        initial={shouldReduce ? false : { opacity: 0, y: -12, scale: 0.985 }}
+        initial={shouldReduce ? false : { opacity: 0, y: -10, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={shouldReduce ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.99 }}
-        transition={{ duration: 0.36, ease: SCAPE_EASE }}
+        transition={{ duration: 0.28, ease: SCAPE_EASE }}
         className="command-palette"
       >
         <div className="command-palette__search-row">
@@ -243,7 +245,7 @@ const CommandPaletteInner: React.FC<{ onClose: () => void }> = ({ onClose }) => 
             type="text"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Find a service, page, or action…"
+            placeholder="Search services, pages, or actions…"
             className="command-palette__input"
             aria-label="Search commands and services"
             aria-controls="command-results"
@@ -251,7 +253,14 @@ const CommandPaletteInner: React.FC<{ onClose: () => void }> = ({ onClose }) => 
             autoComplete="off"
             spellCheck={false}
           />
-          <kbd className="command-palette__escape">ESC</kbd>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close command palette (Escape)"
+            className="command-palette__escape"
+          >
+            ESC
+          </button>
           <button type="button" onClick={onClose} aria-label="Close command palette" className="command-palette__close"><X className="h-4 w-4" /></button>
         </div>
 
@@ -269,7 +278,7 @@ const CommandPaletteInner: React.FC<{ onClose: () => void }> = ({ onClose }) => 
               <h2 className="command-palette__group-title">{group.label}</h2>
               <div className="command-palette__options">
                 {group.entries.map(({ item, index }) => {
-                  const active = index === activeIndex;
+                  const active = index === safeActiveIndex;
                   return (
                     <button
                       ref={(node) => { optionRefs.current[index] = node; }}

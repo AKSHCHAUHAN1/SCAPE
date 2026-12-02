@@ -2,11 +2,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { costsApi } from '../api/costs.js';
 import type { ServiceCostEstimateInput } from '../types/index.js';
 
-export function useCostSummary() {
+export function useCostSummary(refetchInterval?: number) {
   return useQuery({
     queryKey: ['costSummary'],
     queryFn: () => costsApi.getCostSummary(),
     staleTime: 30000,
+    refetchInterval,
   });
 }
 

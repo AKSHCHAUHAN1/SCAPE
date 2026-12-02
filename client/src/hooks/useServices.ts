@@ -2,12 +2,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { servicesApi } from '../api/services.js';
 import type { CreateServiceInput } from '../types/index.js';
 
-export function useServices() {
+export function useServices(refetchInterval?: number) {
   return useQuery({
     queryKey: ['services'],
     queryFn: () => servicesApi.getServices(),
     staleTime: 10000,
     refetchInterval: (query) => {
+      if (refetchInterval !== undefined) return refetchInterval;
       const hasInFlight = query.state.data?.some((service) =>
         ['pending', 'provisioning', 'decommissioning'].includes(service.status),
       );

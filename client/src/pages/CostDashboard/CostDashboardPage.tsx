@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { Link, useParams } from 'react-router-dom';
 import { Layout } from '../../components/layout/Layout.js';
@@ -9,7 +9,7 @@ import { useCostSummary, useTriggerCostSync } from '../../hooks/useCosts.js';
 import { useServiceCosts } from '../../hooks/useServiceDetail.js';
 import { getApiErrorMessage } from '../../utils/index.js';
 import type { CostRecord } from '../../types/index.js';
-import { AlertCircle, ArrowLeft, Filter, RotateCw, Server, TrendingDown, TrendingUp } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, ChevronDown, Filter, RotateCw, Server, TrendingDown, TrendingUp } from 'lucide-react';
 
 type CostTableRow = CostRecord | { id: string; serviceId: string; serviceName: string; totalUsd: number | null };
 type TrendWindow = '3' | '6' | '12' | 'all';
@@ -21,7 +21,25 @@ export const CostDashboardPage: React.FC = () => {
   const isPerService = Boolean(serviceId);
   const [selectedPeriod, setSelectedPeriod] = useState('');
   const [trendWindow, setTrendWindow] = useState<TrendWindow>('6');
+  const [trendMenuOpen, setTrendMenuOpen] = useState(false);
   const [syncStatus, setSyncStatus] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
+  const trendMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!trendMenuOpen) return undefined;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (event.target instanceof Node && !trendMenuRef.current?.contains(event.target)) setTrendMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setTrendMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [trendMenuOpen]);
 
   const {
     data: serviceCost,
@@ -92,7 +110,7 @@ export const CostDashboardPage: React.FC = () => {
       <main className="space-y-8 pb-12">
         {isPerService && <Link to={`/services/${serviceId}`} className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-text-muted transition-colors hover:text-primary"><ArrowLeft className="h-4 w-4" />Back to service</Link>}
 
-        <section className="relative overflow-hidden border-y border-border py-6 sm:py-8" aria-label="Cloud spend summary">
+        <section className="relative z-20 border-y border-border py-6 sm:py-8" aria-label="Cloud spend summary">
           <div className="grid gap-7 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
             <div className="min-w-0">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-secondary">Financial intelligence / AWS actuals</p>
@@ -123,18 +141,40 @@ export const CostDashboardPage: React.FC = () => {
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row xl:flex-col xl:items-stretch">
-              <label className="flex min-h-11 min-w-52 items-center gap-2 border border-border bg-surface px-3 text-xs text-text-secondary">
-                <Filter className="h-3.5 w-3.5 text-text-muted" />
-                <span className="sr-only">{isPerService ? 'Filter costs by month' : 'Filter trend period'}</span>
-                {isPerService ? (
+              {isPerService ? (
+                <label className="flex min-h-11 min-w-56 items-center gap-2 rounded-full border border-border bg-surface px-4 text-xs text-text-secondary shadow-sm">
+                  <Filter className="h-3.5 w-3.5 text-text-muted" />
+                  <span className="sr-only">Filter costs by month</span>
                   <input type="month" value={selectedPeriod} onChange={(event) => setSelectedPeriod(event.target.value)} className="min-w-0 flex-1 bg-transparent font-mono text-xs text-text outline-none" />
-                ) : (
-                  <select aria-label="Filter trend period" value={trendWindow} onChange={(event) => setTrendWindow(event.target.value as TrendWindow)} className="min-w-0 flex-1 bg-transparent font-mono text-xs text-text outline-none">
-                    <option value="3">Last 3 periods</option><option value="6">Last 6 periods</option><option value="12">Last 12 periods</option><option value="all">All available</option>
-                  </select>
-                )}
-                {isPerService && selectedPeriod && <button type="button" onClick={() => setSelectedPeriod('')} className="px-1 text-text-muted hover:text-text" aria-label="Clear month filter">×</button>}
-              </label>
+                  {selectedPeriod && <button type="button" onClick={() => setSelectedPeriod('')} className="px-1 text-text-muted hover:text-text" aria-label="Clear month filter">×</button>}
+                </label>
+              ) : (
+                <div className="relative z-20 min-w-56" ref={trendMenuRef}>
+                  <button type="button" className="cost-period-trigger rounded-full" aria-haspopup="menu" aria-expanded={trendMenuOpen} onClick={() => setTrendMenuOpen((open) => !open)}>
+                    <Filter className="h-4 w-4 text-text-muted" />
+                    <span>{trendWindow === 'all' ? 'All available' : `Last ${trendWindow} periods`}</span>
+                    <ChevronDown className={`ml-auto h-4 w-4 text-text-muted transition-transform ${trendMenuOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                  {trendMenuOpen && (
+                    <div className="cost-period-menu" role="menu" aria-label="Filter trend period">
+                      {([
+                        ['3', 'Last 3 periods'],
+                        ['6', 'Last 6 periods'],
+                        ['12', 'Last 12 periods'],
+                        ['all', 'All available'],
+                      ] as const).map(([value, label]) => {
+                        const selected = trendWindow === value;
+                        return (
+                          <button key={value} type="button" role="menuitemradio" aria-checked={selected} className={`cost-period-option rounded-full ${selected ? 'is-selected' : ''}`} onClick={() => { setTrendWindow(value); setTrendMenuOpen(false); }}>
+                            <Check className={`h-4 w-4 ${selected ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true" />
+                            <span>{label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
               <button type="button" onClick={handleSync} disabled={triggerSync.isPending} className="inline-flex min-h-11 items-center justify-center gap-2 border border-primary bg-primary px-4 text-xs font-semibold text-white transition-colors hover:bg-primary-hover disabled:opacity-60">
                 <RotateCw className={`h-3.5 w-3.5 ${triggerSync.isPending ? 'animate-spin' : ''}`} />
                 {triggerSync.isPending ? 'Syncing with AWS…' : 'Sync Cost Explorer'}

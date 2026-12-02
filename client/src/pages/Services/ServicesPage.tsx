@@ -112,9 +112,6 @@ export const ServicesPage: React.FC = () => {
               <h1 className="font-display text-3xl font-semibold tracking-[-.055em] text-text sm:text-4xl">Service Catalog</h1>
               <p className="mt-2 max-w-xl text-sm leading-6 text-text-secondary">A clear view of your live infrastructure, deployment state, and service endpoints.</p>
             </div>
-            <Link to="/services/new" className="gpu-interactive inline-flex min-h-11 items-center gap-2 self-start rounded-full bg-primary px-5 text-sm font-bold text-white shadow-md shadow-primary/15 hover:bg-primary-hover sm:self-auto">
-              <Plus className="h-4 w-4" /> Create service <ArrowRight className="h-4 w-4" />
-            </Link>
           </div>
 
           <div className="mt-7 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4 sm:gap-x-7">
@@ -200,7 +197,7 @@ export const ServicesPage: React.FC = () => {
             {searchTerm || selectedStatus !== 'ALL' ? (
               <div className="max-w-sm"><span className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-border bg-surface text-text-muted"><Search className="h-5 w-5" /></span><h2 className="mt-4 font-display text-xl font-semibold text-text">No Services Found</h2><p className="mt-2 text-sm leading-6 text-text-secondary">Try another search or status. Your service records are still here.</p><button type="button" onClick={clearFilters} className="mt-4 text-sm font-bold text-primary hover:underline">Clear filters</button></div>
             ) : (
-              <div className="max-w-md"><span className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-primary/15 bg-primary-light text-primary"><Cloud className="h-6 w-6" /></span><p className="page-eyebrow mt-5">A clean slate</p><h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-text">No services found</h2><p className="mt-2 text-sm leading-6 text-text-secondary">Start with a static site, API, Python service, or custom container. SCAPE will build a deployment workflow and infrastructure plan around your choice.</p><Link to="/services/new" className="gpu-interactive mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-white hover:bg-primary-hover">Create your first service <ArrowRight className="h-4 w-4" /></Link></div>
+              <div className="max-w-md"><span className="mx-auto grid h-14 w-14 place-items-center rounded-full border border-primary/15 bg-primary-light text-primary"><Cloud className="h-6 w-6" /></span><p className="page-eyebrow mt-5">A clean slate</p><h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-text">No services found</h2><p className="mt-2 text-sm leading-6 text-text-secondary">Start with a static site, API, Python service, or custom container. SCAPE will build a deployment workflow and infrastructure plan around your choice.</p><Link to="/services/new" className="gpu-interactive mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-white shadow-md shadow-primary/15 hover:bg-primary-hover"><Plus className="h-4 w-4" />Create your first service<ArrowRight className="h-4 w-4" /></Link></div>
             )}
           </div>
         ) : !error && viewMode === 'grid' ? (

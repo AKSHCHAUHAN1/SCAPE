@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, Archive, ChevronDown, ChevronRight, Clock3, DollarSign, ExternalLink, GitBranch, GitCommit, Globe2, Layers3, Search, Server, Terminal } from 'lucide-react';
+import { Activity, Archive, Check, ChevronDown, ChevronRight, Clock3, DollarSign, ExternalLink, Filter, GitBranch, GitCommit, Globe2, Layers3, Search, Server, Terminal } from 'lucide-react';
 import { Layout } from '../../components/layout/Layout.js';
 import { EmptyState } from '../../components/ui/EmptyState.js';
 import { StatusBadge } from '../../components/ui/StatusBadge.js';
@@ -34,7 +34,25 @@ export const HistoryPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ArchiveTab>('deployments');
   const [expandedJobLogs, setExpandedJobLogs] = useState<Record<string, boolean>>({});
   const [activityFilter, setActivityFilter] = useState<'decommission' | 'all'>('decommission');
+  const [activityMenuOpen, setActivityMenuOpen] = useState(false);
   const [expandedEvents, setExpandedEvents] = useState<Record<string, boolean>>({});
+  const activityMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!activityMenuOpen) return undefined;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (event.target instanceof Node && !activityMenuRef.current?.contains(event.target)) setActivityMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setActivityMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [activityMenuOpen]);
 
   const decommissionedServices = useMemo(() => services.filter((service) => service.status === 'decommissioned').sort((a, b) => archivedAt(b) - archivedAt(a)), [services]);
   const filteredArchived = useMemo(() => {
@@ -94,7 +112,7 @@ export const HistoryPage: React.FC = () => {
             <RevealHeading className="mt-2 font-display text-3xl font-bold tracking-[-0.04em] text-text sm:text-4xl">Service History &amp; Archives</RevealHeading>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">An audit trail for account changes and a permanent archive of decommissioned infrastructure, deployments, Terraform output, and billing.</p>
           </div>
-          <Link to="/dashboard" className="inline-flex min-h-10 items-center gap-2 self-start border border-border px-3.5 text-xs font-semibold text-text hover:bg-bg-secondary sm:self-auto">Back to dashboard<ExternalLink className="h-3.5 w-3.5 text-primary-ink" /></Link>
+          <Link to="/dashboard" className="gpu-interactive inline-flex min-h-10 items-center gap-2 self-start rounded-full border border-border bg-surface px-4 text-xs font-semibold text-text shadow-sm hover:border-primary/35 hover:bg-primary-light/50 sm:self-auto">Back to dashboard<ExternalLink className="h-3.5 w-3.5 text-primary-ink" /></Link>
         </header>
 
         <section aria-label="Account archive summary" className="flex flex-wrap items-center gap-x-8 gap-y-4 border-b border-border pb-5">
@@ -107,7 +125,27 @@ export const HistoryPage: React.FC = () => {
         <section aria-labelledby="audit-timeline-heading">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div><p className="font-mono text-[9px] uppercase tracking-[0.15em] text-text-muted">Append-only activity</p><h2 id="audit-timeline-heading" className="mt-1 font-display text-xl font-bold text-text">Architectural audit timeline</h2><p className="mt-1 text-xs text-text-secondary">Account events and the currently selected service’s lifecycle history.</p></div>
-            <div className="flex items-center gap-3"><label htmlFor="history-activity-filter" className="sr-only">Filter audit timeline</label><select id="history-activity-filter" value={activityFilter} onChange={(event) => setActivityFilter(event.target.value as 'decommission' | 'all')} className="min-h-9 border-b border-border bg-transparent px-2 font-mono text-[10px] text-text outline-none focus:border-primary"><option value="decommission">Archive events</option><option value="all">All account events</option></select><span className="font-mono text-[10px] text-text-muted tabular-nums">{timelineEntries.length} records</span></div>
+            <div className="flex items-center gap-3">
+              <div className="relative" ref={activityMenuRef}>
+                <button type="button" className="cost-period-trigger archive-filter-trigger rounded-full" aria-haspopup="menu" aria-expanded={activityMenuOpen} onClick={() => setActivityMenuOpen((open) => !open)}>
+                  <Filter className="h-4 w-4 text-text-muted" />
+                  <span>{activityFilter === 'decommission' ? 'Archive events' : 'All account events'}</span>
+                  <ChevronDown className={`ml-auto h-4 w-4 text-text-muted transition-transform ${activityMenuOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {activityMenuOpen && (
+                  <div className="cost-period-menu archive-filter-menu" role="menu" aria-label="Filter audit timeline">
+                    {([
+                      ['decommission', 'Archive events'],
+                      ['all', 'All account events'],
+                    ] as const).map(([value, label]) => {
+                      const selected = activityFilter === value;
+                      return <button key={value} type="button" role="menuitemradio" aria-checked={selected} className={`cost-period-option rounded-full ${selected ? 'is-selected' : ''}`} onClick={() => { setActivityFilter(value); setActivityMenuOpen(false); }}><Check className={`h-4 w-4 ${selected ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true" /><span>{label}</span></button>;
+                    })}
+                  </div>
+                )}
+              </div>
+              <span className="font-mono text-[10px] text-text-muted tabular-nums">{timelineEntries.length} records</span>
+            </div>
           </div>
           {accountAuditLoading || serviceAuditLoading ? <div className="space-y-3 border-l border-border py-2 pl-5"><div className="skeleton-shimmer h-12 bg-bg-secondary" /><div className="skeleton-shimmer h-12 bg-bg-secondary" /></div> : timelineEntries.length === 0 ? <p className="border-y border-border py-5 text-sm text-text-muted">No audit events are available for this view yet.</p> : (
             <ol className="relative ml-1 border-l border-border">

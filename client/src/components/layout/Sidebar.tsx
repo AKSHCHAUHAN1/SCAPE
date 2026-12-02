@@ -2,12 +2,9 @@ import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import {
-  Activity,
-  ArrowUpRight,
   BarChart3,
   Boxes,
   ChevronLeft,
-  CircleHelp,
   History,
   LayoutDashboard,
   type LucideIcon,
@@ -91,8 +88,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       >
         <div className="workspace-rail__masthead">
           <div className="workspace-rail__label">
-            <span className="workspace-rail__overline">Workspace</span>
-            <span className="workspace-rail__title">Navigation</span>
+            <span className="workspace-rail__overline workspace-rail__overline--title">Workspace</span>
           </div>
           <button
             type="button"
@@ -146,9 +142,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       )}
                       <Icon className="workspace-rail__icon" strokeWidth={1.75} aria-hidden="true" />
                       <span className="workspace-rail__link-label">{item.label}</span>
-                      {item.to === '/services/new' ? (
-                        <span className="workspace-rail__new-badge">New</span>
-                      ) : (
+                      {item.to !== '/services/new' && (
                         <kbd className="workspace-rail__shortcut">G {item.shortcut}</kbd>
                       )}
                     </NavLink>
@@ -159,26 +153,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           ))}
         </nav>
 
-        <div className="workspace-rail__bottom">
-          <div className="workspace-rail__control-plane" role="status" aria-live="polite">
-            <span className="workspace-rail__pulse" aria-hidden="true"><Activity className="h-4 w-4" /></span>
-            <div className="workspace-rail__control-copy">
-              <span className="workspace-rail__control-title">Control plane</span>
-              <span className="workspace-rail__control-status"><i /> Ready for requests</span>
-            </div>
-          </div>
-          <a
-            href="https://github.com/AKSHCHAUHAN1/SCAPE"
-            target="_blank"
-            rel="noreferrer"
-            className="workspace-rail__docs"
-          >
-            <CircleHelp className="h-4 w-4 shrink-0" strokeWidth={1.8} />
-            <span className="workspace-rail__link-label">Docs &amp; source</span>
-            <ArrowUpRight className="workspace-rail__docs-arrow" />
-          </a>
-          <div className="workspace-rail__version font-mono">SCAPE / LOCAL</div>
-        </div>
       </aside>
     </>
   );

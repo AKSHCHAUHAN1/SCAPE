@@ -2,14 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { healthApi } from '../api/health.js';
 
 /**
- * Polls /health/metrics every 15 seconds — powers the real-time dashboard.
+ * Polls /health/metrics every 10 seconds — powers the live dashboard readout.
  */
 export function usePlatformMetrics() {
   return useQuery({
     queryKey: ['platformMetrics'],
     queryFn: () => healthApi.getMetrics(),
-    refetchInterval: 15000, // refresh every 15 s for near-real-time feel
-    staleTime: 10000,
+    refetchInterval: 10_000,
+    staleTime: 5_000,
   });
 }
 

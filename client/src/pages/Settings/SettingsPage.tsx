@@ -55,7 +55,21 @@ export const SettingsPage: React.FC = () => {
 
         <section className="flex flex-col justify-between gap-5 border-b border-border pb-5 sm:flex-row sm:items-center" aria-label="Account and appearance">
           <div className="flex min-w-0 items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center border border-primary/25 bg-primary-light font-display text-sm font-bold text-primary-ink">{initials}</span><div className="min-w-0"><p className="truncate text-sm font-semibold text-text">{displayName}</p><p className="truncate font-mono text-[10px] text-text-muted">{profile?.email ?? 'Account email unavailable'}</p><p className="mt-1 truncate font-mono text-[9px] text-text-muted">ID · {profile?.id ?? '—'}</p></div></div>
-          <div className="flex flex-wrap items-center gap-3"><span className="font-mono text-[9px] uppercase tracking-[0.15em] text-text-muted">Appearance</span><div className="flex border border-border" role="group" aria-label="Theme preference">{THEME_OPTIONS.map(({ id, label, icon: Icon }) => { const selected = preference === id; return <button key={id} type="button" onClick={() => setTheme(id)} aria-pressed={selected} className={`relative inline-flex min-h-9 items-center gap-1.5 px-3 text-[10px] font-semibold transition-colors ${selected ? 'text-primary-ink' : 'text-text-muted hover:text-text'}`}>{selected && <motion.span layoutId="settings-theme-pill" transition={reduceMotion ? { duration: 0 } : { duration: 0.4, ease: SCAPE_EASE }} className="absolute inset-0 bg-primary-light" aria-hidden="true" />}<Icon className="relative z-10 h-3.5 w-3.5" /><span className="relative z-10">{label}</span></button>; })}</div></div>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-mono text-[9px] uppercase tracking-[0.15em] text-text-muted">Appearance</span>
+            <div className="settings-appearance-control" role="group" aria-label="Theme preference">
+              {THEME_OPTIONS.map(({ id, label, icon: Icon }) => {
+                const selected = preference === id;
+                return (
+                  <button key={id} type="button" onClick={() => setTheme(id)} aria-pressed={selected} className={`settings-appearance-option rounded-full ${selected ? 'is-selected' : ''}`}>
+                    {selected && <motion.span layoutId="settings-theme-pill" transition={reduceMotion ? { duration: 0 } : { duration: 0.4, ease: SCAPE_EASE }} className="settings-appearance-pill" aria-hidden="true" />}
+                    <Icon className="relative z-10 h-4 w-4" />
+                    <span className="relative z-10">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </section>
 
         <div className="grid items-start gap-7 lg:grid-cols-[13rem_minmax(0,1fr)]">

@@ -15,6 +15,7 @@ import { authApi } from '../../api/auth.js';
 import { useAuthStore } from '../../store/authStore.js';
 import { useThemeStore } from '../../store/themeStore.js';
 import { SCAPE_EASE } from '../../components/ui/MotionPrimitives.js';
+import { BrandLogo } from '../../components/ui/BrandLogo.js';
 
 const CloudCoreCanvas = lazy(() => import('../../components/three/CloudCoreCanvas.js'));
 
@@ -111,11 +112,7 @@ export default function LoginPage() {
 
         <div className="relative z-10 flex items-center justify-between px-6 pt-7 sm:px-10 lg:px-12">
           <a href="/login" className="pointer-events-auto inline-flex items-center gap-3" aria-label="SCAPE home">
-            <img
-              src={resolvedTheme === 'dark' ? '/brand/scape-wordmark-cropped.png' : '/brand/scape-wordmark-light.png'}
-              alt=""
-              className="h-auto w-[clamp(145px,14vw,205px)] object-contain"
-            />
+            <BrandLogo className="w-[clamp(145px,14vw,205px)]" />
           </a>
         </div>
 
@@ -125,7 +122,7 @@ export default function LoginPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, ease: SCAPE_EASE }}
           >
-            <h1 className="max-w-4xl font-display text-[clamp(3rem,7.1vw,6.8rem)] font-semibold leading-[.95] tracking-[-.075em] text-text">
+            <h1 className="max-w-4xl font-display text-[clamp(3rem,7.1vw,6.8rem)] font-semibold leading-[.98] tracking-[-.025em] text-text">
               Cloud infrastructure,<br />
               <span className="font-serif-accent text-[1.1em] font-normal text-primary-ink">orchestrated.</span>
             </h1>
@@ -183,7 +180,7 @@ export default function LoginPage() {
                   onClick={() => { setMode(tab); setError(null); }}
                   className={`relative py-3 text-sm font-semibold transition-colors ${active ? 'text-primary-ink' : 'text-text-muted hover:text-text'}`}
                 >
-                  {active && <motion.span layoutId="auth-mode-pill" className="absolute inset-x-4 bottom-0 h-[2px] bg-primary" transition={{ duration: shouldReduce ? 0 : 0.42, ease: SCAPE_EASE }} />}
+                  {active && <motion.span layoutId="auth-mode-pill" className="absolute inset-x-0 bottom-0 h-[2px] bg-primary" transition={{ duration: shouldReduce ? 0 : 0.42, ease: SCAPE_EASE }} />}
                   {tab === 'login' ? 'Sign In' : 'Create Account'}
                 </button>
               );
@@ -207,16 +204,16 @@ export default function LoginPage() {
             <div>
               <label htmlFor="login-email" className="mb-1.5 block text-xs font-semibold text-text-secondary">Work email</label>
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-0 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-                <input id="login-email" type="email" required maxLength={255} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="developer@company.com" className="w-full border-0 border-b border-border bg-transparent py-3 pl-7 pr-2 text-sm text-text outline-none transition-colors placeholder:text-text-muted/80 focus:border-primary" />
+                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
+                <input id="login-email" type="email" required maxLength={255} autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="developer@company.com" className="w-full border-0 border-b border-border bg-transparent py-3 pl-11 pr-2 text-sm text-text outline-none transition-colors placeholder:text-text-muted/80 focus:border-primary" />
               </div>
             </div>
 
             <div>
               <label htmlFor="login-password" className="mb-1.5 block text-xs font-semibold text-text-secondary">Password</label>
               <div className="relative">
-                <LockKeyhole className="pointer-events-none absolute left-0 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-                <input id="login-password" type="password" required minLength={mode === 'register' ? 8 : undefined} maxLength={mode === 'register' ? 100 : undefined} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="••••••••" className="w-full border-0 border-b border-border bg-transparent py-3 pl-7 pr-2 text-sm text-text outline-none transition-colors placeholder:text-text-muted/80 focus:border-primary" />
+                <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
+                <input id="login-password" type="password" required minLength={mode === 'register' ? 8 : undefined} maxLength={mode === 'register' ? 100 : undefined} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="••••••••" className="w-full border-0 border-b border-border bg-transparent py-3 pl-11 pr-2 text-sm text-text outline-none transition-colors placeholder:text-text-muted/80 focus:border-primary" />
               </div>
               <AnimatePresence initial={false} mode="popLayout">
                 {mode === 'register' && (
@@ -252,8 +249,8 @@ export default function LoginPage() {
                   <div>
                     <label htmlFor="login-confirm-password" className="mb-1.5 block text-xs font-semibold text-text-secondary">Confirm Password</label>
                     <div className="relative">
-                      <LockKeyhole className="pointer-events-none absolute left-0 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-                      <input id="login-confirm-password" type="password" required minLength={8} maxLength={100} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="••••••••" className="w-full border-0 border-b border-border bg-transparent py-3 pl-7 pr-2 text-sm text-text outline-none transition-colors placeholder:text-text-muted/80 focus:border-primary" />
+                      <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
+                      <input id="login-confirm-password" type="password" required minLength={8} maxLength={100} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="••••••••" className="w-full border-0 border-b border-border bg-transparent py-3 pl-11 pr-2 text-sm text-text outline-none transition-colors placeholder:text-text-muted/80 focus:border-primary" />
                     </div>
                   </div>
                   <p className="text-xs leading-relaxed text-text-muted">Your account is personal. Services, deployment history, and cost data are visible only to you.</p>

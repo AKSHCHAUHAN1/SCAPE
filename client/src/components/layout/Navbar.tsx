@@ -10,7 +10,6 @@ import {
   Moon,
   Search,
   Settings,
-  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
@@ -18,6 +17,7 @@ import { useAuthStore } from '../../store/authStore.js';
 import { useThemeStore } from '../../store/themeStore.js';
 import { authApi } from '../../api/auth.js';
 import { SCAPE_EASE } from '../ui/MotionPrimitives.js';
+import { BrandLogo } from '../ui/BrandLogo.js';
 
 interface NavbarProps {
   onToggleSidebar?: () => void;
@@ -104,11 +104,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         )}
 
         <Link to={user ? '/dashboard' : '/login'} className="topbar__brand" aria-label="SCAPE home">
-          <img
-            src={isDark ? '/brand/scape-wordmark-cropped.png' : '/brand/scape-wordmark-light.png'}
-            alt=""
-            className="h-9 w-[88px] object-contain sm:h-10 sm:w-[104px]"
-          />
+          <BrandLogo className="w-[88px] sm:w-[104px]" />
           <span className="topbar__brand-rule" aria-hidden="true" />
         </Link>
 
@@ -175,14 +171,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </span>
         </button>
 
-        {user ? (
-          <Link to="/services/new" className="topbar__deploy gpu-interactive">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Deploy</span>
-          </Link>
-        ) : (
-          <Link to="/login" className="topbar__deploy topbar__deploy--quiet">Sign in</Link>
-        )}
+        {!user && <Link to="/login" className="topbar__deploy topbar__deploy--quiet">Sign in</Link>}
 
         {user && (
           <div className="topbar__identity-wrap">

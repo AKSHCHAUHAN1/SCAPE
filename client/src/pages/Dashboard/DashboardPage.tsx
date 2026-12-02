@@ -21,7 +21,6 @@ import {
   GitBranch,
   GitCommit,
   Layers3,
-  RefreshCw,
   Timer,
   Wifi,
   Workflow,
@@ -76,9 +75,9 @@ function TrendLine({ values }: { values: number[] }) {
 
 export const DashboardPage: React.FC = () => {
   const shouldReduce = useReducedMotion();
-  const { data: metrics, isLoading: metricsLoading, isError: metricsError, refetch } = usePlatformMetrics();
-  const { data: costSummary, isLoading: costLoading, isError: costError } = useCostSummary();
-  const { data: services = [], isLoading: servicesLoading } = useServices();
+  const { data: metrics, isLoading: metricsLoading, isError: metricsError } = usePlatformMetrics();
+  const { data: costSummary, isLoading: costLoading, isError: costError } = useCostSummary(10_000);
+  const { data: services = [], isLoading: servicesLoading } = useServices(10_000);
   const isLoading = metricsLoading || costLoading || servicesLoading;
 
   const platform = metrics?.platform;
@@ -118,26 +117,12 @@ export const DashboardPage: React.FC = () => {
               A live readout of your cloud fleet, delivery pipeline, and AWS-reported spend.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-2 font-mono text-[10px] text-text-muted">
-              <span className={`relative h-2 w-2 rounded-full ${metrics?.status === 'healthy' ? 'bg-secondary' : metrics ? 'bg-warning' : 'bg-text-muted'}`}>
-                {metrics?.status === 'healthy' && <span className="absolute inset-0 animate-ping rounded-full bg-secondary/50" />}
-              </span>
-              <span>{metrics?.status === 'healthy' ? 'All systems operational' : metrics ? 'PLATFORM DEGRADED' : 'STATUS UNAVAILABLE'}</span>
-            </div>
-            <button type="button" onClick={() => void refetch()} disabled={metricsLoading} aria-label="Refresh platform metrics" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-surface text-text-secondary transition-colors hover:text-primary disabled:opacity-50">
-              <RefreshCw className={`h-4 w-4 ${metricsLoading ? 'animate-spin' : ''}`} />
-            </button>
-            <Link to="/services/new" className="gpu-interactive inline-flex min-h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white shadow-md shadow-primary/15 hover:bg-primary-hover">
-              Provision Service <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
         </header>
 
         {(metricsError || costError) && (
           <div role="alert" className="flex items-start gap-3 border-l-2 border-warning bg-warning/8 px-4 py-3 text-sm text-text-secondary">
             <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-            <span>{metricsError ? "Platform metrics couldn't be loaded. Refresh to try again." : 'AWS-reported cost data could not be loaded. No estimate or zero-cost value is substituted.'}</span>
+            <span>{metricsError ? 'Platform metrics could not be loaded.' : 'AWS-reported cost data could not be loaded. No estimate or zero-cost value is substituted.'}</span>
           </div>
         )}
 
@@ -176,14 +161,6 @@ export const DashboardPage: React.FC = () => {
                   <text x="688" y="137" textAnchor="middle" fill="var(--color-text-muted)" fontSize="8" fontFamily="var(--font-mono)">ECS · S3 · RDS</text>
                 </svg>
               </div>
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-              <div className="flex items-center gap-4 font-mono text-[10px] text-text-muted">
-                <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-secondary" /> OIDC connected</span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-primary" /> Encrypted state</span>
-              </div>
-              <Link to="/services" className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-hover">Open service fleet <ArrowRight className="h-3.5 w-3.5" /></Link>
             </div>
 
             <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-5 sm:grid-cols-4">

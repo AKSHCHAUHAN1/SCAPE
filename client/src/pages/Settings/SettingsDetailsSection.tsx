@@ -293,7 +293,7 @@ export const SettingsDetailsSection: React.FC<SettingsDetailsSectionProps> = ({ 
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Min 8 chars, Aa1"
+                placeholder="••••••••"
                 className="min-h-11 w-full rounded-sm border border-border bg-surface px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted outline-none focus:border-primary"
               />
             </div>
