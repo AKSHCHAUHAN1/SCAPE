@@ -262,6 +262,7 @@ export interface ServiceCostEstimateInput {
   ec2InstanceType?: string;
   requestedVcpu: number;
   requestedMemoryGiB: number;
+  includeDatabase?: boolean;
   expectedDurationHours: number;
 }
 

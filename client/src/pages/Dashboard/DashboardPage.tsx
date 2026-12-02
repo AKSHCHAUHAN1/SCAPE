@@ -1,756 +1,306 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { motion, useReducedMotion } from 'motion/react';
 import { Layout } from '../../components/layout/Layout.js';
 import { StatusBadge } from '../../components/ui/StatusBadge.js';
-import {
-  AnimatedNumber,
-  RevealHeading,
-  SpotlightCard,
-  StaggerGrid,
-  StaggerItem,
-} from '../../components/ui/MotionPrimitives.js';
+import { AnimatedNumber, MaskedHeading } from '../../components/ui/MotionPrimitives.js';
 import { usePlatformMetrics } from '../../hooks/useHealth.js';
 import { useCostSummary } from '../../hooks/useCosts.js';
 import { useServices } from '../../hooks/useServices.js';
 import {
   Activity,
-  Server,
-  GitBranch,
-  DollarSign,
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  TrendingUp,
-  TrendingDown,
-  Zap,
-  Database,
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  CircleAlert,
+  Clock3,
+  Cloud,
   Cpu,
-  Layers,
-  RefreshCw,
-  ExternalLink,
+  Database,
+  GitBranch,
   GitCommit,
-  Wifi,
+  Layers3,
+  RefreshCw,
   Timer,
-  Plus,
+  Wifi,
+  Workflow,
 } from 'lucide-react';
 
-function SkeletonCard({ className = '' }: { className?: string }) {
-  return (
-    <div
-      className={`animate-pulse skeleton-shimmer rounded-2xl border border-border bg-surface ${className}`}
-    />
-  );
-}
+const PIPELINE_NODES = [
+  { x: 82, label: 'SOURCE', value: 'GitHub', icon: GitBranch },
+  { x: 284, label: 'DELIVERY', value: 'Actions', icon: Workflow },
+  { x: 486, label: 'STATE', value: 'Terraform', icon: Layers3 },
+  { x: 688, label: 'RUNTIME', value: 'AWS', icon: Cloud },
+] as const;
 
-function MetricCard({
-  label,
-  value,
-  numericValue,
-  decimals = 0,
-  prefix = '',
-  sub,
-  icon: Icon,
-  accentClass = 'text-primary',
-  trend,
-}: {
-  label: string;
-  value: string | number;
-  numericValue?: number | null;
-  decimals?: number;
-  prefix?: string;
-  sub?: string;
-  icon: React.ElementType;
-  accentClass?: string;
-  trend?: 'up' | 'down' | null;
-}) {
+function HealthLine({ label, status }: { label: string; status: string }) {
+  const healthy = ['ok', 'healthy', 'operational', 'scheduled'].includes(status.toLowerCase());
   return (
-    <SpotlightCard className="relative overflow-hidden p-5 shadow-xs">
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider leading-tight text-text-muted">
-          {label}
+    <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3.5">
+      <span className="text-sm text-text-secondary">{label}</span>
+      <span className="inline-flex shrink-0 items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-text-muted">
+        <span className={`relative h-2 w-2 rounded-full ${healthy ? 'bg-secondary' : 'bg-warning'}`}>
+          {healthy && <span className="absolute inset-0 animate-ping rounded-full bg-secondary/55" />}
         </span>
-        <div className={`rounded-lg border border-border bg-bg-secondary p-1.5 ${accentClass}`}>
-          <Icon className="h-3.5 w-3.5" />
-        </div>
-      </div>
-
-      <p className={`font-mono text-3xl font-extrabold tracking-tight tabular-nums ${accentClass}`}>
-        {numericValue !== undefined && numericValue !== null ? (
-          <AnimatedNumber value={numericValue} decimals={decimals} prefix={prefix} />
-        ) : (
-          value
-        )}
-      </p>
-
-      {(sub || trend) && (
-        <div className="mt-1.5 flex items-center gap-1.5">
-          {trend === 'up' && <TrendingUp className="h-3 w-3 text-emerald-400" />}
-          {trend === 'down' && <TrendingDown className="h-3 w-3 text-danger" />}
-          {sub && <span className="text-[11px] text-text-muted">{sub}</span>}
-        </div>
-      )}
-    </SpotlightCard>
-  );
-}
-
-function InfraStatusRow({ label, status }: { label: string; status: string }) {
-  const ok =
-    status === 'ok' ||
-    status === 'healthy' ||
-    status === 'operational' ||
-    status === 'scheduled';
-  return (
-    <div className="flex items-center justify-between border-b border-border/60 py-2.5 last:border-0">
-      <span className="text-xs text-text-secondary">{label}</span>
-      <span
-        className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
-          ok
-            ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400'
-            : 'border-danger/25 bg-danger/10 text-danger'
-        }`}
-      >
-        {ok ? <CheckCircle2 className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
-        {status.toUpperCase()}
+        {status}
       </span>
     </div>
   );
 }
 
+function TrendLine({ values }: { values: number[] }) {
+  const points = values.length > 1 ? values : [0, 1, 0.7, 1.3, 0.8, 1.8, 1.4, 2.2];
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const span = max - min || 1;
+  const coords = points.map((value, index) => {
+    const x = (index / Math.max(points.length - 1, 1)) * 100;
+    const y = 35 - ((value - min) / span) * 27;
+    return `${x},${y}`;
+  });
+  return (
+    <svg viewBox="0 0 100 42" preserveAspectRatio="none" className="h-14 w-full overflow-visible" role="img" aria-label="Recent monthly AWS spend trend">
+      <defs>
+        <linearGradient id="spend-area" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="var(--color-secondary)" stopOpacity=".25" />
+          <stop offset="1" stopColor="var(--color-secondary)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points={`0,42 ${coords.join(' ')} 100,42`} fill="url(#spend-area)" />
+      <polyline points={coords.join(' ')} fill="none" stroke="var(--color-secondary)" strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
+      <circle cx="100" cy={coords.at(-1)?.split(',')[1] ?? '20'} r="1.8" fill="var(--color-secondary)" />
+    </svg>
+  );
+}
+
 export const DashboardPage: React.FC = () => {
-  const {
-    data: metrics,
-    isLoading: metricsLoading,
-    isError: metricsError,
-    refetch: refetchMetrics,
-  } = usePlatformMetrics();
+  const shouldReduce = useReducedMotion();
+  const { data: metrics, isLoading: metricsLoading, isError: metricsError, refetch } = usePlatformMetrics();
   const { data: costSummary, isLoading: costLoading, isError: costError } = useCostSummary();
   const { data: services = [], isLoading: servicesLoading } = useServices();
-
   const isLoading = metricsLoading || costLoading || servicesLoading;
 
-  const handleRefresh = () => {
-    refetchMetrics();
-  };
-
   const platform = metrics?.platform;
-  const infra = platform?.infrastructure;
-
-  const liveServices = services.filter((s) => s.status !== 'decommissioned');
-  const decommissionedServices = services.filter((s) => s.status === 'decommissioned');
-  const decommissionedServiceIds = new Set(decommissionedServices.map((s) => s.id));
-
-  const trend = costSummary?.monthlyTrend ?? [];
-  const prevMonthCost = trend.length >= 2 ? trend[trend.length - 2].amountUsd : null;
-  const curMonthCost = costSummary?.monthlyCostUsd;
-  const costServices = (costSummary?.servicesCosts ?? []).filter(
-    (service): service is { serviceId: string; serviceName: string; totalUsd: number } =>
-      service.totalUsd !== null && !decommissionedServiceIds.has(service.serviceId),
-  );
-  const accumulatedCost =
-    platform?.cost.totalSpendUsd ??
-    (decommissionedServices.length === 0 ? costSummary?.totalCostUsd : null);
-  const costDelta =
-    prevMonthCost !== null && curMonthCost != null ? curMonthCost - prevMonthCost : null;
-  const costDeltaPct =
-    prevMonthCost !== null && prevMonthCost !== 0 && costDelta !== null
-      ? ((costDelta / prevMonthCost) * 100).toFixed(1)
-      : null;
-
+  const infrastructure = platform?.infrastructure;
+  const liveServices = services.filter((service) => service.status !== 'decommissioned');
+  const decommissioned = services.filter((service) => service.status === 'decommissioned');
+  const decommissionedIds = new Set(decommissioned.map((service) => service.id));
   const recentDeployments = (platform?.deployments.recentDeployments ?? []).filter(
-    (dep) => !dep.serviceId || !decommissionedServiceIds.has(dep.serviceId),
+    (deployment) => !deployment.serviceId || !decommissionedIds.has(deployment.serviceId),
   );
+  const failedServices = liveServices.filter((service) => service.status === 'failed');
+  const monthlyTrend = costSummary?.monthlyTrend ?? [];
+  const currentMonthCost = costSummary?.monthlyCostUsd;
+  const previousMonthCost = monthlyTrend.length > 1 ? monthlyTrend[monthlyTrend.length - 2]?.amountUsd : undefined;
+  const costDelta = currentMonthCost != null && previousMonthCost != null ? currentMonthCost - previousMonthCost : undefined;
+  const topServices = [...(costSummary?.servicesCosts ?? [])]
+    .filter((entry) => entry.totalUsd !== null && !decommissionedIds.has(entry.serviceId))
+    .sort((a, b) => (b.totalUsd ?? 0) - (a.totalUsd ?? 0))
+    .slice(0, 3);
 
-  const failedServices = liveServices.filter((s) => s.status === 'failed');
+  const primaryNextStep = failedServices.length
+    ? { title: 'Review failed service', detail: `${failedServices[0].name} needs attention`, href: `/services/${failedServices[0].id}` }
+    : (platform?.deployments.activeJobs ?? 0) > 0
+      ? { title: 'Follow active provisioning', detail: `${platform?.deployments.activeJobs} job${platform?.deployments.activeJobs === 1 ? '' : 's'} in progress`, href: '/services' }
+      : { title: 'Provision a service', detail: 'Start from a supported architecture template', href: '/services/new' };
 
   return (
     <Layout>
-      <div className="space-y-8 pb-12">
-        {/* Page Header */}
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div className="flex items-start gap-3">
-            <div className="mt-0.5 rounded-xl border border-primary/20 bg-primary-light p-2.5 text-primary">
-              <Activity className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="page-eyebrow mb-1">Control plane overview</p>
-              <RevealHeading className="font-display text-2xl font-extrabold tracking-[-0.035em] text-text sm:text-[28px]">
-                Platform Dashboard
-              </RevealHeading>
-              <p className="mt-0.5 text-xs text-text-secondary">
-                Live service health, CI/CD activity, and AWS-reported cloud spend
-              </p>
-            </div>
+      <div className="space-y-8 pb-14">
+        <header className="flex flex-col justify-between gap-5 border-b border-border pb-6 sm:flex-row sm:items-end">
+          <div>
+            <p className="page-eyebrow mb-2">Platform Dashboard</p>
+            <MaskedHeading className="font-display text-3xl font-semibold leading-tight tracking-[-.055em] text-text sm:text-4xl lg:text-5xl">
+              Infrastructure Command
+            </MaskedHeading>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">
+              A live readout of your cloud fleet, delivery pipeline, and AWS-reported spend.
+            </p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="hidden rounded-xl border border-border bg-bg-secondary/70 px-3 py-2 font-mono text-[11px] text-text-secondary sm:inline-block">
-              Auto-refresh 15s
-            </span>
-            <button
-              type="button"
-              onClick={handleRefresh}
-              disabled={metricsLoading}
-              className="gpu-interactive inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2 text-xs font-semibold text-text shadow-xs hover:bg-bg-secondary disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 text-primary ${metricsLoading ? 'animate-spin' : ''}`}
-              />
-              <span>Refresh</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-2 font-mono text-[10px] text-text-muted">
+              <span className={`relative h-2 w-2 rounded-full ${metrics?.status === 'healthy' ? 'bg-secondary' : metrics ? 'bg-warning' : 'bg-text-muted'}`}>
+                {metrics?.status === 'healthy' && <span className="absolute inset-0 animate-ping rounded-full bg-secondary/50" />}
+              </span>
+              <span>{metrics?.status === 'healthy' ? 'All systems operational' : metrics ? 'PLATFORM DEGRADED' : 'STATUS UNAVAILABLE'}</span>
+            </div>
+            <button type="button" onClick={() => void refetch()} disabled={metricsLoading} aria-label="Refresh platform metrics" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-surface text-text-secondary transition-colors hover:text-primary disabled:opacity-50">
+              <RefreshCw className={`h-4 w-4 ${metricsLoading ? 'animate-spin' : ''}`} />
             </button>
-            <Link
-              to="/services/new"
-              className="gpu-interactive inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white shadow-md shadow-primary/20 hover:bg-primary-hover"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Deploy service</span>
+            <Link to="/services/new" className="gpu-interactive inline-flex min-h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white shadow-md shadow-primary/15 hover:bg-primary-hover">
+              Provision Service <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-        </div>
+        </header>
 
-        {metricsError && (
-          <div
-            className="rounded-xl border border-border bg-bg-secondary/70 p-3.5 text-sm text-text-secondary"
-            role="alert"
-          >
-            Platform metrics couldn't be loaded. Refresh to try again.
-          </div>
-        )}
-        {costError && (
-          <div
-            className="rounded-xl border border-border bg-bg-secondary/70 p-3.5 text-sm text-text-secondary"
-            role="alert"
-          >
-            AWS-reported cost data couldn't be loaded. No estimate or zero-cost value is substituted.
+        {(metricsError || costError) && (
+          <div role="alert" className="flex items-start gap-3 border-l-2 border-warning bg-warning/8 px-4 py-3 text-sm text-text-secondary">
+            <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+            <span>{metricsError ? "Platform metrics couldn't be loaded. Refresh to try again." : 'AWS-reported cost data could not be loaded. No estimate or zero-cost value is substituted.'}</span>
           </div>
         )}
 
-        {/* Platform status banner */}
-        {!isLoading && metrics && (
-          <div
-            className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${
-              metrics?.status === 'healthy'
-                ? 'border-emerald-500/25 bg-emerald-500/8'
-                : 'border-warning/25 bg-warning/8'
-            }`}
-          >
-            {metrics?.status === 'healthy' ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-            ) : (
-              <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
-            )}
-            <div className="min-w-0 flex-1">
-              <span className="text-xs font-bold text-text">
-                {metrics?.status === 'healthy'
-                  ? 'All systems operational'
-                  : 'Platform degraded — check infrastructure health'}
-              </span>
-              <span className="ml-3 font-mono text-[11px] text-text-muted">
-                API uptime: {metrics?.uptimeFormatted ?? '—'} · Last checked:{' '}
-                {metrics?.timestamp ? new Date(metrics.timestamp).toLocaleTimeString() : '—'}
+        <section className="grid grid-cols-1 gap-5 xl:grid-cols-12" aria-label="Mission control overview">
+          <article className="specular-card relative overflow-hidden rounded-[1.5rem] border border-border bg-surface p-5 sm:p-7 xl:col-span-7">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <p className="page-eyebrow">Live topology</p>
+                <h2 className="mt-1 font-display text-lg font-semibold tracking-tight text-text">From commit to cloud</h2>
+                <p className="mt-1 text-xs text-text-muted">Your delivery path, with infrastructure provisioned on demand.</p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-secondary/20 bg-secondary/8 px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider text-secondary">
+                <Activity className="h-3 w-3" /> {platform?.deployments.activeJobs ? 'Pipeline active' : 'Ready to deploy'}
               </span>
             </div>
-            <span className="hidden font-mono text-[11px] text-text-muted md:block">
-              {metrics?.timestamp ? new Date(metrics.timestamp).toLocaleString() : ''}
-            </span>
-          </div>
-        )}
 
-        {/* Top KPI Cards */}
-        {isLoading ? (
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <SkeletonCard key={i} className="h-28" />
-            ))}
-          </div>
-        ) : (
-          <StaggerGrid className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <StaggerItem>
-              <MetricCard
-                label="Total Services"
-                value={platform?.services.total ?? '—'}
-                numericValue={platform?.services.total ?? null}
-                sub={platform ? `${platform.services.active} active` : undefined}
-                icon={Server}
-                accentClass="text-primary"
-              />
-            </StaggerItem>
-            <StaggerItem>
-              <MetricCard
-                label="Deployments"
-                value={platform?.deployments.total ?? '—'}
-                numericValue={platform?.deployments.total ?? null}
-                sub={
-                  platform
-                    ? platform.deployments.successRate != null
-                      ? `${platform.deployments.successRate}% success rate`
-                      : 'No deployment history'
-                    : 'Metrics unavailable'
-                }
-                icon={GitBranch}
-                accentClass="text-primary"
-                trend={
-                  platform?.deployments.successRate != null
-                    ? platform.deployments.successRate >= 90
-                      ? 'up'
-                      : 'down'
-                    : null
-                }
-              />
-            </StaggerItem>
-            <StaggerItem>
-              <MetricCard
-                label="Monthly Cloud Cost"
-                value={curMonthCost == null ? '—' : `$${curMonthCost.toFixed(2)}`}
-                numericValue={curMonthCost ?? null}
-                decimals={2}
-                prefix="$"
-                sub={
-                  costError
-                    ? 'Cost data unavailable'
-                    : !costSummary?.hasAwsData
-                      ? 'No AWS cost records reported yet'
-                      : costDeltaPct !== null
-                        ? `${Number(costDeltaPct) >= 0 ? '+' : ''}${costDeltaPct}% vs last month`
-                        : 'No prior month data'
-                }
-                icon={DollarSign}
-                accentClass="text-emerald-400"
-                trend={costDelta !== null ? (costDelta <= 0 ? 'up' : 'down') : null}
-              />
-            </StaggerItem>
-            <StaggerItem>
-              <MetricCard
-                label="Active Queue Jobs"
-                value={platform?.deployments.activeJobs ?? '—'}
-                numericValue={platform?.deployments.activeJobs ?? null}
-                sub="Provisioning workers"
-                icon={Cpu}
-                accentClass={
-                  (platform?.deployments.activeJobs ?? 0) > 0 ? 'text-warning' : 'text-text-muted'
-                }
-              />
-            </StaggerItem>
-          </StaggerGrid>
-        )}
+            <div className="mt-6 overflow-x-auto pb-1">
+              <div className="min-w-[640px]">
+                <svg viewBox="0 0 770 150" className="h-[150px] w-full" role="img" aria-label="GitHub repository flows through Actions and Terraform into AWS services">
+                  <defs>
+                    <linearGradient id="pipeline-line" x1="0" x2="1">
+                      <stop offset="0" stopColor="var(--color-primary)" stopOpacity=".22" />
+                      <stop offset="1" stopColor="var(--color-secondary)" stopOpacity=".45" />
+                    </linearGradient>
+                  </defs>
+                  {[82, 284, 486, 688].slice(0, -1).map((x) => <line key={x} x1={x + 28} x2={x + 174} y1="68" y2="68" stroke="url(#pipeline-line)" strokeWidth="1.5" strokeDasharray="4 5" />)}
+                  {!shouldReduce && <motion.circle r="4" cy="68" fill="var(--color-secondary)" animate={{ cx: [110, 284, 486, 688, 82] }} transition={{ duration: 6, repeat: Infinity, ease: 'linear' }} />}
+                  {PIPELINE_NODES.map(({ x, label, value, icon: Icon }) => (
+                    <g key={label}>
+                      <circle cx={x} cy="68" r="27" fill="var(--color-surface)" stroke="var(--color-border)" strokeWidth="1.5" />
+                      <foreignObject x={x - 11} y="57" width="22" height="22"><Icon className="h-5 w-5 text-primary" /></foreignObject>
+                      <text x={x} y="20" textAnchor="middle" fill="var(--color-text-muted)" fontSize="8" fontFamily="var(--font-mono)" letterSpacing="1.3">{label}</text>
+                      <text x={x} y="117" textAnchor="middle" fill="var(--color-text)" fontSize="11" fontFamily="var(--font-sans)" fontWeight="600">{value}</text>
+                    </g>
+                  ))}
+                  <text x="688" y="137" textAnchor="middle" fill="var(--color-text-muted)" fontSize="8" fontFamily="var(--font-mono)">ECS · S3 · RDS</text>
+                </svg>
+              </div>
+            </div>
 
-        {/* Main Bento Grid */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {/* Infrastructure Health */}
-          <SpotlightCard className="p-5 shadow-xs">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg border border-border bg-bg-secondary p-1.5 text-emerald-400">
-                  <Database className="h-3.5 w-3.5" />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+              <div className="flex items-center gap-4 font-mono text-[10px] text-text-muted">
+                <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-secondary" /> OIDC connected</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-primary" /> Encrypted state</span>
+              </div>
+              <Link to="/services" className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-hover">Open service fleet <ArrowRight className="h-3.5 w-3.5" /></Link>
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-5 sm:grid-cols-4">
+              <div className="relative border-l-2 border-primary pl-3">
+                <p className="font-mono text-[9px] uppercase tracking-wider text-text-muted">Total Services</p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-text">{platform?.services.total == null ? '—' : <AnimatedNumber value={platform.services.total} />}</p>
+              </div>
+              <div className="relative border-l-2 border-secondary pl-3">
+                <p className="font-mono text-[9px] uppercase tracking-wider text-text-muted">Deployments</p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-text">{platform?.deployments.total == null ? '—' : <AnimatedNumber value={platform.deployments.total} />}</p>
+                <span className="text-[10px] text-text-muted">{platform ? platform.deployments.successRate == null ? 'No deployment history' : `${platform.deployments.successRate}% success rate` : 'Metrics unavailable'}</span>
+              </div>
+              <div className="relative border-l-2 border-secondary pl-3">
+                <p className="font-mono text-[9px] uppercase tracking-wider text-text-muted">Active Fleet</p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-text">{platform?.services.active == null ? '—' : <AnimatedNumber value={platform.services.active} />}</p>
+              </div>
+              <div className="relative border-l-2 border-warning pl-3">
+                <p className="font-mono text-[9px] uppercase tracking-wider text-text-muted">Success rate</p>
+                <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-text">{platform?.deployments.successRate == null ? '—' : `${platform.deployments.successRate}%`}</p>
+              </div>
+            </div>
+
+            <div className="mt-5 border-t border-border pt-4">
+              <p className="page-eyebrow mb-3">Active fleet signals</p>
+              {servicesLoading ? <div className="h-10 animate-pulse rounded-lg bg-bg-secondary" /> : liveServices.length ? (
+                <div className="flex flex-wrap gap-x-5 gap-y-2">
+                  {liveServices.slice(0, 4).map((service) => (
+                    <Link key={service.id} to={`/services/${service.id}`} className="inline-flex items-center gap-2 text-xs text-text-secondary hover:text-primary">
+                      <span className={`h-1.5 w-1.5 rounded-full ${service.status === 'active' ? 'bg-secondary' : service.status === 'failed' ? 'bg-danger' : 'bg-warning'}`} />
+                      <span className="max-w-36 truncate">{service.name}</span><span className="font-mono text-[9px] text-text-muted">{service.region}</span>
+                    </Link>
+                  ))}
                 </div>
-                <h3 className="font-display text-sm font-bold text-text">Infrastructure Health</h3>
-              </div>
-              <span className="rounded-lg border border-border bg-bg-secondary px-2 py-0.5 font-mono text-[10px] text-text-muted">
-                API uptime: {metrics?.uptimeFormatted ?? '—'}
-              </span>
+              ) : <p className="text-xs text-text-muted">No live services yet. Provision your first stack to populate this topology.</p>}
             </div>
+          </article>
 
-            {isLoading ? (
-              <div className="animate-pulse space-y-3">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="h-8 rounded-xl bg-bg-secondary" />
-                ))}
-              </div>
-            ) : (
-              <div className="divide-y divide-border/50">
-                <InfraStatusRow label="PostgreSQL Database" status={infra?.database ?? 'unknown'} />
-                <InfraStatusRow label="REST API" status={infra?.api ?? 'unknown'} />
-                <InfraStatusRow label="Provisioning Queue" status={infra?.provisioningQueue ?? 'unknown'} />
-                <InfraStatusRow label="Cost Explorer Sync" status={infra?.costSync ?? 'unknown'} />
-              </div>
-            )}
-
-            <div className="mt-4 border-t border-border/60 pt-4">
-              <p className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-                Services Breakdown
+          <article className="relative flex flex-col overflow-hidden rounded-[1.5rem] border border-border bg-bg-secondary/65 p-5 sm:p-7 xl:col-span-5">
+            <div className="flex items-start justify-between gap-4">
+              <div><p className="page-eyebrow">Financial signal</p><h2 className="mt-1 font-display text-lg font-semibold text-text">Monthly cloud burn</h2></div>
+              <span className="rounded-full border border-border bg-surface px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider text-text-muted">USD · AWS</span>
+            </div>
+            <div className="mt-5 flex items-end justify-between gap-4">
+              <p className="font-serif-accent text-5xl leading-none text-text sm:text-6xl tabular-nums">
+                {currentMonthCost == null ? '—' : <AnimatedNumber value={currentMonthCost} prefix="$" decimals={2} />}
               </p>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                {[
-                  { label: 'Active', value: platform?.services.active ?? '—', color: 'text-emerald-400' },
-                  { label: 'Pending', value: platform?.services.pending ?? '—', color: 'text-warning' },
-                  { label: 'Failed', value: platform?.services.failed ?? '—', color: 'text-danger' },
-                ].map(({ label, value, color }) => (
-                  <div key={label} className="rounded-xl border border-border bg-bg-secondary/70 p-2.5">
-                    <p className={`font-mono text-lg font-extrabold tabular-nums ${color}`}>{value}</p>
-                    <p className="text-[10px] text-text-muted">{label}</p>
-                  </div>
-                ))}
+              {costDelta !== undefined && <span className={`mb-1 inline-flex items-center gap-1 font-mono text-[10px] ${costDelta <= 0 ? 'text-secondary' : 'text-warning'}`}>{costDelta <= 0 ? <ArrowDownRight className="h-3.5 w-3.5" /> : <ArrowUpRight className="h-3.5 w-3.5" />}{costDelta >= 0 ? '+' : ''}${costDelta.toFixed(2)} vs prior month</span>}
+            </div>
+            <div className="mt-4 border-y border-border/80 py-2"><TrendLine values={monthlyTrend.map((point) => point.amountUsd)} /></div>
+            <div className="mt-3 flex items-center justify-between font-mono text-[9px] text-text-muted"><span>RECENT MONTHS</span><span>{costLoading ? 'SYNCING…' : costSummary?.hasAwsData === false ? 'NO AWS RECORDS YET' : 'COST EXPLORER'}</span></div>
+            {!costSummary?.hasAwsData && currentMonthCost == null && <p className="mt-3 text-xs text-text-muted">No AWS cost records reported yet</p>}
+            <div className="mt-5 space-y-2">
+              {topServices.map((service) => <div key={service.serviceId} className="flex items-center justify-between gap-4 text-xs"><span className="truncate text-text-secondary">{service.serviceName}</span><span className="font-mono tabular-nums text-text">${service.totalUsd?.toFixed(2)}</span></div>)}
+            </div>
+            <div className="mt-auto pt-6">
+              <Link to={primaryNextStep.href} className="group flex items-center justify-between gap-4 border-t border-border pt-4">
+                <span><span className="page-eyebrow block">Suggested next action</span><span className="mt-1 block text-sm font-semibold text-text">{primaryNextStep.title}</span><span className="mt-0.5 block text-xs text-text-muted">{primaryNextStep.detail}</span></span>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-surface text-primary transition-transform group-hover:translate-x-1"><ArrowRight className="h-4 w-4" /></span>
+              </Link>
+            </div>
+            <Link to="/costs" className="mt-4 text-[11px] font-semibold text-secondary hover:underline">Open cost dashboard</Link>
+          </article>
+        </section>
+
+        <section className="grid grid-cols-1 gap-5 border-t border-border pt-7 lg:grid-cols-12 xl:gap-6" aria-label="Control plane and recent activity">
+          <article className="rounded-xl border border-border bg-bg-secondary/55 p-5 sm:p-6 lg:col-span-5">
+            <div className="flex items-end justify-between gap-3 border-b border-border pb-3">
+              <div><p className="page-eyebrow">Platform telemetry</p><h2 className="mt-1 font-display text-lg font-semibold tracking-tight text-text">Control-plane health</h2></div>
+              <span className="font-mono text-[9px] text-text-muted">UPTIME {metrics?.uptimeFormatted ?? '—'}</span>
+            </div>
+            {isLoading ? <div className="mt-4 space-y-2.5">{[0, 1, 2, 3].map((value) => <div key={value} className="h-12 animate-pulse rounded-lg border border-border bg-surface" />)}</div> : (
+              <div className="mt-4 space-y-2.5">
+                <HealthLine label="REST API" status={infrastructure?.api ?? 'unknown'} />
+                <HealthLine label="PostgreSQL" status={infrastructure?.database ?? 'unknown'} />
+                <HealthLine label="Provisioning queue" status={infrastructure?.provisioningQueue ?? 'unknown'} />
+                <HealthLine label="Cost Explorer sync" status={infrastructure?.costSync ?? 'unknown'} />
+              </div>
+            )}
+            <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-4 font-mono text-[10px] text-text-muted">
+              <span className="inline-flex items-center gap-1.5"><Wifi className="h-3.5 w-3.5 text-secondary" /> Service API</span>
+              <span className="inline-flex items-center gap-1.5"><Database className="h-3.5 w-3.5 text-primary" /> Encrypted datastore</span>
+              <span className="inline-flex items-center gap-1.5"><Cpu className="h-3.5 w-3.5 text-warning" /> {platform?.deployments.activeJobs ?? '—'} active jobs</span>
+            </div>
+          </article>
+
+          <article className="rounded-xl border border-border bg-surface p-5 sm:p-6 lg:col-span-7">
+            <div className="flex items-end justify-between gap-3 border-b border-border pb-3">
+              <div><p className="page-eyebrow">Activity stream</p><h2 className="mt-1 font-display text-lg font-semibold tracking-tight text-text">Recent provisioning</h2></div>
+              <div className="flex items-center gap-4 text-xs">
+                {decommissioned.length > 0 && <Link to="/history" className="text-text-muted hover:text-primary">Archived history ({decommissioned.length})</Link>}
+                <Link to="/services" className="inline-flex items-center gap-1 font-semibold text-primary">All services <ArrowRight className="h-3 w-3" /></Link>
               </div>
             </div>
-          </SpotlightCard>
-
-          {/* Recent Deployments Feed */}
-          <SpotlightCard className="flex flex-col p-5 shadow-xs lg:col-span-2">
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg border border-border bg-bg-secondary p-1.5 text-primary">
-                  <GitBranch className="h-3.5 w-3.5" />
-                </div>
-                <h3 className="font-display text-sm font-bold text-text">Deployment History Feed</h3>
-              </div>
-              <div className="flex items-center gap-3">
-                {decommissionedServices.length > 0 && (
-                  <Link
-                    to="/history"
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-text-secondary transition-colors hover:text-primary"
-                  >
-                    <span>Archived history ({decommissionedServices.length})</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </Link>
-                )}
-                <Link
-                  to="/services"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary transition-colors hover:text-primary-hover"
-                >
-                  <span>View all services</span>
-                  <ExternalLink className="h-3 w-3" />
-                </Link>
-              </div>
-            </div>
-
-            {isLoading ? (
-              <div className="flex-1 animate-pulse space-y-3">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <div key={i} className="h-12 rounded-xl bg-bg-secondary" />
-                ))}
-              </div>
-            ) : !metrics ? (
-              <div className="flex flex-1 items-center justify-center py-8 text-sm text-text-muted">
-                Deployment history is unavailable.
-              </div>
+            {isLoading ? <div className="mt-4 space-y-2.5">{[0, 1, 2].map((value) => <div key={value} className="h-16 animate-pulse rounded-lg border border-border bg-bg-secondary/60" />)}</div> : !metrics ? (
+              <p className="mt-4 rounded-lg border border-border bg-bg-secondary/45 px-4 py-5 text-sm text-text-muted">Deployment history is unavailable.</p>
             ) : recentDeployments.length === 0 ? (
-              <div className="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-bg-secondary">
-                  <GitBranch className="h-6 w-6 text-text-muted" />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-text">No deployments yet</p>
-                  <p className="mt-1 text-xs text-text-muted">
-                    Trigger a deployment from any service detail page.
-                  </p>
-                </div>
-              </div>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-bg-secondary/45 px-4 py-5"><span className="text-sm text-text-muted">No deployments yet. Your first run will appear here.</span><Link to="/services/new" className="text-sm font-semibold text-primary">Start a deployment →</Link></div>
             ) : (
-              <div className="max-h-[420px] flex-1 space-y-2 overflow-y-auto pr-1">
-                {recentDeployments.map((dep, idx) => {
-                  const durationSec = dep.durationMs ? Math.round(dep.durationMs / 1000) : null;
+              <div className="mt-4 space-y-2.5">
+                {recentDeployments.slice(0, 5).map((deployment) => {
+                  const serviceHref = deployment.serviceId ? `/services/${deployment.serviceId}` : '/services';
+                  const duration = deployment.durationMs != null ? `${Math.round(deployment.durationMs / 1000)}s` : null;
                   return (
-                    <div
-                      key={dep.id}
-                      className="group flex items-center gap-3 rounded-xl border border-border/70 bg-bg-secondary/55 p-3 transition-colors hover:border-primary/30"
-                    >
-                      <div className="relative flex-shrink-0">
-                        <div
-                          className={`h-2.5 w-2.5 rounded-full border-2 ${
-                            dep.status === 'succeeded'
-                              ? 'border-emerald-400 bg-emerald-400'
-                              : dep.status === 'running'
-                                ? 'animate-pulse border-warning bg-warning'
-                                : dep.status === 'failed'
-                                  ? 'border-danger bg-danger'
-                                  : 'border-text-muted bg-text-muted'
-                          }`}
-                        />
-                        {idx < recentDeployments.length - 1 && (
-                          <div className="absolute left-1 top-3 h-6 w-0.5 bg-border/50" />
-                        )}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {dep.serviceId ? (
-                            <Link
-                              to={`/services/${dep.serviceId}`}
-                              className="truncate text-xs font-bold text-text transition-colors hover:text-primary"
-                            >
-                              {dep.serviceName}
-                            </Link>
-                          ) : (
-                            <span className="truncate text-xs font-bold text-text">
-                              {dep.serviceName}
-                            </span>
-                          )}
-                          <span className="inline-flex items-center gap-1 rounded border border-border bg-bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-text-muted">
-                            <GitBranch className="h-2.5 w-2.5" />
-                            {dep.branch}
-                          </span>
-                          {dep.commitSha && (
-                            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-primary">
-                              <GitCommit className="h-2.5 w-2.5" />
-                              {dep.commitSha.substring(0, 7)}
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-0.5 flex items-center gap-3">
-                          {dep.startedAt && (
-                            <span className="flex items-center gap-1 text-[10px] text-text-muted">
-                              <Clock className="h-2.5 w-2.5" />
-                              {new Date(dep.startedAt).toLocaleString()}
-                            </span>
-                          )}
-                          {durationSec !== null && (
-                            <span className="flex items-center gap-1 font-mono text-[10px] text-text-muted tabular-nums">
-                              <Timer className="h-2.5 w-2.5" />
-                              {durationSec}s
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <StatusBadge status={dep.status} size="sm" />
-                    </div>
+                    <Link key={deployment.id} to={serviceHref} className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-border bg-bg-secondary/35 px-3.5 py-3.5 hover:bg-bg-secondary sm:gap-4">
+                      <span className={`grid h-8 w-8 place-items-center rounded-full border ${deployment.status === 'succeeded' ? 'border-secondary/30 bg-secondary/8 text-secondary' : deployment.status === 'failed' ? 'border-danger/25 bg-danger/8 text-danger' : 'border-border bg-surface text-primary'}`}>
+                        {deployment.status === 'succeeded' ? <Check className="h-4 w-4" /> : deployment.status === 'failed' ? <CircleAlert className="h-4 w-4" /> : <Workflow className="h-4 w-4" />}
+                      </span>
+                      <span className="min-w-0"><span className="flex flex-wrap items-center gap-2"><span className="truncate text-sm font-semibold text-text group-hover:text-primary">{deployment.serviceName}</span><span className="inline-flex items-center gap-1 font-mono text-[9px] text-text-muted"><GitBranch className="h-3 w-3" />{deployment.branch}</span>{deployment.commitSha && <span className="inline-flex items-center gap-1 font-mono text-[9px] text-text-muted"><GitCommit className="h-3 w-3" />{deployment.commitSha}</span>}</span><span className="mt-1 flex items-center gap-3 font-mono text-[9px] text-text-muted">{deployment.startedAt && <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" />{new Date(deployment.startedAt).toLocaleString()}</span>}{duration && <span className="inline-flex items-center gap-1"><Timer className="h-3 w-3" />{duration}</span>}</span></span>
+                      <StatusBadge status={deployment.status} size="sm" />
+                    </Link>
                   );
                 })}
               </div>
             )}
-          </SpotlightCard>
-        </div>
-
-        {/* Bottom Row: Cost Overview + Services Snapshot */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <SpotlightCard className="p-5 shadow-xs">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg border border-border bg-bg-secondary p-1.5 text-emerald-400">
-                  <DollarSign className="h-3.5 w-3.5" />
-                </div>
-                <h3 className="font-display text-sm font-bold text-text">Cost Overview</h3>
-              </div>
-              <Link
-                to="/costs"
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 transition-colors hover:text-emerald-300"
-              >
-                <span>Full dashboard</span>
-                <ExternalLink className="h-3 w-3" />
-              </Link>
-            </div>
-
-            {costLoading ? (
-              <div className="animate-pulse space-y-3">
-                {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="h-10 rounded-xl bg-bg-secondary" />
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-border bg-bg-secondary/70 p-3">
-                    <p className="text-[10px] text-text-muted">Total Accumulated</p>
-                    <p className="mt-1 font-mono text-xl font-extrabold text-emerald-400 tabular-nums">
-                      {accumulatedCost == null ? '—' : `$${accumulatedCost.toFixed(2)}`}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-bg-secondary/70 p-3">
-                    <p className="text-[10px] text-text-muted">This Month</p>
-                    <p className="mt-1 font-mono text-xl font-extrabold text-text tabular-nums">
-                      {curMonthCost == null ? '—' : `$${curMonthCost.toFixed(2)}`}
-                    </p>
-                  </div>
-                </div>
-
-                {costDelta !== null && (
-                  <div
-                    className={`flex items-center gap-2 rounded-xl border p-3 ${
-                      costDelta <= 0
-                        ? 'border-emerald-500/20 bg-emerald-500/10'
-                        : 'border-warning/20 bg-warning/10'
-                    }`}
-                  >
-                    {costDelta <= 0 ? (
-                      <TrendingDown className="h-4 w-4 text-emerald-400" />
-                    ) : (
-                      <TrendingUp className="h-4 w-4 text-warning" />
-                    )}
-                    <div>
-                      <p className="text-xs font-bold text-text">
-                        {costDelta <= 0 ? 'Spend decreased' : 'Spend increased'} vs last month
-                      </p>
-                      <p className="font-mono text-[11px] text-text-muted tabular-nums">
-                        {costDelta >= 0 ? '+' : ''}${costDelta.toFixed(2)} ({costDeltaPct}%)
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {costServices.length > 0 && (
-                  <div className="space-y-1.5">
-                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-                      Top Services by Spend
-                    </p>
-                    {[...costServices]
-                      .sort((a, b) => b.totalUsd - a.totalUsd)
-                      .slice(0, 4)
-                      .map((sc, i) => {
-                        const maxCost =
-                          [...costServices].sort((a, b) => b.totalUsd - a.totalUsd)[0]?.totalUsd || 1;
-                        const pct = ((sc.totalUsd / maxCost) * 100).toFixed(0);
-                        return (
-                          <div key={sc.serviceId} className="flex items-center gap-2">
-                            <span className="w-4 text-right font-mono text-[10px] text-text-muted">
-                              #{i + 1}
-                            </span>
-                            <span className="flex-1 truncate text-xs text-text">{sc.serviceName}</span>
-                            <div className="flex items-center gap-2">
-                              <div className="h-1.5 w-20 overflow-hidden rounded-full bg-bg-secondary">
-                                <div
-                                  className="h-full rounded-full bg-emerald-400"
-                                  style={{ width: `${pct}%` }}
-                                />
-                              </div>
-                              <span className="w-16 text-right font-mono text-[10px] text-emerald-400 tabular-nums">
-                                ${sc.totalUsd.toFixed(2)}
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                  </div>
-                )}
-              </div>
-            )}
-          </SpotlightCard>
-
-          {/* Services Snapshot */}
-          <SpotlightCard className="p-5 shadow-xs">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="rounded-lg border border-border bg-bg-secondary p-1.5 text-primary">
-                  <Layers className="h-3.5 w-3.5" />
-                </div>
-                <h3 className="font-display text-sm font-bold text-text">Service Catalog Snapshot</h3>
-              </div>
-              <Link
-                to="/services"
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary transition-colors hover:text-primary-hover"
-              >
-                <span>Manage</span>
-                <ExternalLink className="h-3 w-3" />
-              </Link>
-            </div>
-
-            {servicesLoading ? (
-              <div className="animate-pulse space-y-3">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="h-10 rounded-xl bg-bg-secondary" />
-                ))}
-              </div>
-            ) : liveServices.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
-                <Server className="h-8 w-8 text-text-muted" />
-                <p className="text-sm font-bold text-text">
-                  {decommissionedServices.length > 0
-                    ? 'No active services running'
-                    : 'No services provisioned'}
-                </p>
-                {decommissionedServices.length > 0 ? (
-                  <Link to="/history" className="text-xs text-primary hover:underline">
-                    View {decommissionedServices.length} decommissioned service
-                    {decommissionedServices.length > 1 ? 's' : ''} in History →
-                  </Link>
-                ) : (
-                  <Link to="/services/new" className="text-xs text-primary hover:underline">
-                    Create your first service →
-                  </Link>
-                )}
-              </div>
-            ) : (
-              <div className="max-h-[360px] space-y-2 overflow-y-auto pr-1">
-                {liveServices.slice(0, 8).map((svc) => (
-                  <Link
-                    key={svc.id}
-                    to={`/services/${svc.id}`}
-                    className="group flex items-center gap-3 rounded-xl border border-border/70 bg-bg-secondary/55 p-3 transition-colors hover:border-primary/40 hover:bg-bg-secondary"
-                  >
-                    <div
-                      className={`h-2 w-2 flex-shrink-0 rounded-full ${
-                        svc.status === 'active'
-                          ? 'bg-emerald-400 shadow-sm shadow-emerald-400/50'
-                          : svc.status === 'provisioning' ||
-                              svc.status === 'pending' ||
-                              svc.status === 'decommissioning'
-                            ? 'animate-pulse bg-warning'
-                            : svc.status === 'failed'
-                              ? 'bg-danger'
-                              : 'bg-text-muted'
-                      }`}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-bold text-text transition-colors group-hover:text-primary">
-                        {svc.name}
-                      </p>
-                      <p className="font-mono text-[10px] text-text-muted">{svc.region}</p>
-                    </div>
-                    <StatusBadge status={svc.status} size="sm" />
-                  </Link>
-                ))}
-
-                {liveServices.length > 8 && (
-                  <Link
-                    to="/services"
-                    className="block py-2 text-center text-[11px] font-semibold text-primary hover:text-primary-hover"
-                  >
-                    +{liveServices.length - 8} more services →
-                  </Link>
-                )}
-              </div>
-            )}
-
-            {failedServices.length > 0 && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-danger/20 bg-danger/10 p-3">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-danger" />
-                <p className="text-[11px] font-semibold text-danger">
-                  {failedServices.length} service{failedServices.length > 1 ? 's' : ''} in failed
-                  state — review provisioning logs.
-                </p>
-              </div>
-            )}
-          </SpotlightCard>
-        </div>
-
-        {/* Quick System Stats Bar */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            {
-              icon: Wifi,
-              label: 'API Status',
-              value: infra?.api === 'healthy' ? 'ONLINE' : 'DEGRADED',
-              color: infra?.api === 'healthy' ? 'text-emerald-400' : 'text-danger',
-            },
-            {
-              icon: Database,
-              label: 'Database',
-              value: infra?.database === 'healthy' ? 'CONNECTED' : 'UNREACHABLE',
-              color: infra?.database === 'healthy' ? 'text-emerald-400' : 'text-danger',
-            },
-            {
-              icon: Zap,
-              label: 'Queue Workers',
-              value: infra?.provisioningQueue === 'operational' ? 'RUNNING' : 'UNKNOWN',
-              color: 'text-primary',
-            },
-            {
-              icon: Clock,
-              label: 'Cost Sync',
-              value: 'DAILY 04:00 UTC',
-              color: 'text-text-muted',
-            },
-          ].map(({ icon: Icon, label, value, color }) => (
-            <div
-              key={label}
-              className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3"
-            >
-              <Icon className={`h-4 w-4 shrink-0 ${color}`} />
-              <div className="min-w-0">
-                <p className="text-[10px] text-text-muted">{label}</p>
-                <p className={`font-mono text-[11px] font-bold ${color}`}>{value}</p>
-              </div>
-            </div>
-          ))}
-        </div>
+            {failedServices.length > 0 && <div className="mt-4 flex items-center gap-2 rounded-lg border border-danger/25 bg-danger/5 px-3.5 py-3 text-sm text-danger"><CircleAlert className="h-4 w-4" /> {failedServices.length} service{failedServices.length === 1 ? '' : 's'} need attention</div>}
+          </article>
+        </section>
       </div>
     </Layout>
   );

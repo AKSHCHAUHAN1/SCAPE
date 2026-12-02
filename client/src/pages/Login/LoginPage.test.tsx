@@ -34,7 +34,7 @@ describe('LoginPage Component', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('Enterprise Internal Developer Platform')).toBeInTheDocument();
+    expect(screen.queryByText('Enterprise Internal Developer Platform')).not.toBeInTheDocument();
     expect(screen.getByPlaceholderText('developer@company.com')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('••••••••')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Sign In to SCAPE/i })).toBeInTheDocument();

@@ -52,15 +52,15 @@ export const SettingsDeleteAccountSection: React.FC<SettingsDeleteAccountSection
 
   return (
     <section
-      className="gpu-panel rounded-2xl border border-danger/30 bg-surface p-6 shadow-sm space-y-5"
+      className="settings-section-surface gpu-panel space-y-5 border-danger/35"
       aria-labelledby="delete-account-heading"
     >
       <div className="flex items-start gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-danger/10 text-danger">
+        <span className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center text-danger">
           <AlertTriangle className="h-4 w-4" />
         </span>
         <div>
-          <h2 id="delete-account-heading" className="text-base font-bold text-text">Delete account</h2>
+          <h2 id="delete-account-heading" className="font-display text-lg font-bold text-text">Delete account</h2>
           <p className="mt-0.5 text-xs text-text-secondary">
             Permanently deactivate your SCAPE account. Account deletion is allowed only after every owned service is decommissioned.
           </p>
@@ -70,7 +70,7 @@ export const SettingsDeleteAccountSection: React.FC<SettingsDeleteAccountSection
       {servicesLoading ? (
         <div className="h-14 animate-pulse rounded-xl bg-bg-secondary" />
       ) : activeCount > 0 ? (
-        <div className="space-y-3 rounded-xl border border-warning/30 bg-warning/10 p-4">
+        <div className="space-y-3 border-l-2 border-warning bg-warning/5 p-4">
           <p className="text-xs font-semibold text-warning">
             Account deletion is blocked: {activeCount} service{activeCount === 1 ? ' is' : 's are'} not decommissioned yet.
           </p>
@@ -81,7 +81,7 @@ export const SettingsDeleteAccountSection: React.FC<SettingsDeleteAccountSection
             {nonDecommissionedServices.map((svc) => (
               <li
                 key={svc.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-1 py-2 text-xs"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <Link to={`/services/${svc.id}`} className="truncate font-semibold text-primary hover:underline">
@@ -95,7 +95,7 @@ export const SettingsDeleteAccountSection: React.FC<SettingsDeleteAccountSection
           </ul>
         </div>
       ) : (
-        <div className="flex items-center gap-2 rounded-xl border border-success/25 bg-success/10 px-4 py-3 text-xs text-success">
+        <div className="flex items-center gap-2 border-l-2 border-success bg-success/5 px-4 py-3 text-xs text-success">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>
             {services.length === 0
@@ -119,7 +119,7 @@ export const SettingsDeleteAccountSection: React.FC<SettingsDeleteAccountSection
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder="Enter password to verify"
-              className="w-full rounded-xl border border-border bg-bg-secondary px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted outline-none focus:border-danger disabled:opacity-50"
+              className="min-h-11 w-full rounded-sm border border-border bg-surface px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted outline-none focus:border-danger disabled:opacity-50"
             />
           </div>
 
@@ -134,7 +134,7 @@ export const SettingsDeleteAccountSection: React.FC<SettingsDeleteAccountSection
               value={confirmPhrase}
               onChange={(e) => setConfirmPhrase(e.target.value)}
               placeholder="DELETE"
-              className="w-full rounded-xl border border-border bg-bg-secondary px-3.5 py-2.5 font-mono text-sm text-text placeholder:text-text-muted outline-none focus:border-danger disabled:opacity-50"
+              className="min-h-11 w-full rounded-sm border border-border bg-surface px-3.5 py-2.5 font-mono text-sm text-text placeholder:text-text-muted outline-none focus:border-danger disabled:opacity-50"
             />
           </div>
         </div>
@@ -153,7 +153,7 @@ export const SettingsDeleteAccountSection: React.FC<SettingsDeleteAccountSection
             || !currentPassword
             || confirmPhrase.trim().toUpperCase() !== 'DELETE'
           }
-          className="gpu-interactive inline-flex items-center gap-2 rounded-xl bg-danger px-4 py-2.5 text-xs font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+          className="gpu-interactive inline-flex min-h-10 items-center gap-2 rounded-sm bg-danger px-4 py-2.5 text-xs font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Trash2 className="h-3.5 w-3.5" />
           <span>{deleteAccountMutation.isPending ? 'Deleting account…' : 'Delete account'}</span>

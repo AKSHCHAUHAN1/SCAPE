@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Search, ChevronLeft, ChevronRight, ChevronUp, ChevronDown } from 'lucide-react';
 import { EmptyState } from '../ui/EmptyState.js';
 
@@ -23,6 +23,12 @@ interface DataTableProps<T> {
   actions?: React.ReactNode;
 }
 
+function sortableValue(value: unknown): string | number {
+  if (typeof value === 'number') return value;
+  if (value instanceof Date) return value.getTime();
+  return String(value ?? '').toLocaleLowerCase();
+}
+
 export function DataTable<T extends Record<string, any>>({
   data,
   columns,
@@ -40,184 +46,145 @@ export function DataTable<T extends Record<string, any>>({
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
-  // Filter
   const filteredData = useMemo(() => {
-    if (!searchTerm.trim()) return data;
-    const term = searchTerm.toLowerCase();
-
+    const term = searchTerm.trim().toLocaleLowerCase();
+    if (!term) return data;
     return data.filter((item) => {
-      if (searchFields.length > 0) {
-        return searchFields.some((field) => {
-          const val = item[field];
-          return val !== undefined && val !== null && String(val).toLowerCase().includes(term);
-        });
-      }
-      return Object.values(item).some((val) =>
-        val !== undefined && val !== null && String(val).toLowerCase().includes(term),
-      );
+      const values = searchFields.length
+        ? searchFields.map((field) => item[field])
+        : Object.values(item);
+      return values.some((value) => {
+        if (value === null || value === undefined) return false;
+        const normalized = Array.isArray(value) ? value.join(' ') : typeof value === 'object' ? JSON.stringify(value) : String(value);
+        return normalized.toLocaleLowerCase().includes(term);
+      });
     });
-  }, [data, searchTerm, searchFields]);
+  }, [data, searchFields, searchTerm]);
 
-  // Sort
   const sortedData = useMemo(() => {
     if (!sortKey) return filteredData;
-    return [...filteredData].sort((a, b) => {
-      const aVal = a[sortKey];
-      const bVal = b[sortKey];
-      if (aVal === bVal) return 0;
-      if (aVal === null || aVal === undefined) return 1;
-      if (bVal === null || bVal === undefined) return -1;
-      const res = aVal < bVal ? -1 : 1;
-      return sortDirection === 'asc' ? res : -res;
+    return [...filteredData].sort((left, right) => {
+      const a = left[sortKey];
+      const b = right[sortKey];
+      if (a == null) return b == null ? 0 : 1;
+      if (b == null) return -1;
+      const aValue = sortableValue(a);
+      const bValue = sortableValue(b);
+      const order = aValue === bValue ? 0 : aValue < bValue ? -1 : 1;
+      return sortDirection === 'asc' ? order : -order;
     });
-  }, [filteredData, sortKey, sortDirection]);
+  }, [filteredData, sortDirection, sortKey]);
 
-  // Pagination
-  const totalPages = Math.ceil(sortedData.length / pageSize) || 1;
+  const totalPages = Math.max(1, Math.ceil(sortedData.length / pageSize));
   const safePage = Math.min(currentPage, totalPages);
   const paginatedData = useMemo(() => {
     const start = (safePage - 1) * pageSize;
     return sortedData.slice(start, start + pageSize);
-  }, [sortedData, safePage, pageSize]);
+  }, [pageSize, safePage, sortedData]);
 
   const handleSort = (key: string, sortable?: boolean) => {
     if (!sortable) return;
-    if (sortKey === key) {
-      if (sortDirection === 'asc') {
-        setSortDirection('desc');
-      } else {
-        setSortKey(null);
-      }
-    } else {
+    setCurrentPage(1);
+    if (sortKey !== key) {
       setSortKey(key);
       setSortDirection('asc');
+    } else if (sortDirection === 'asc') {
+      setSortDirection('desc');
+    } else {
+      setSortKey(null);
     }
   };
 
+  const renderCell = (column: Column<T>, item: T) => column.render
+    ? column.render(item)
+    : String(item[column.key] ?? '');
+
   return (
-    <div className="w-full flex flex-col bg-surface border border-border rounded-2xl overflow-hidden shadow-xs">
-      {/* Table Header Controls */}
-      <div className="p-4 border-b border-border flex flex-col sm:flex-row items-center justify-between gap-3 bg-surface/50">
-        <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+    <section className="w-full" aria-label="Data records">
+      <div className="flex flex-col justify-between gap-3 border-b border-border py-3 sm:flex-row sm:items-center">
+        <label className="relative block w-full sm:max-w-sm">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" aria-hidden="true" />
+          <span className="sr-only">Search records</span>
           <input
-            type="text"
+            type="search"
             value={searchTerm}
-            onChange={(e) => {
-              setSearchTerm(e.target.value);
-              setCurrentPage(1);
-            }}
+            onChange={(event) => { setSearchTerm(event.target.value); setCurrentPage(1); }}
             placeholder={searchPlaceholder}
-            className="w-full pl-9 pr-3 py-1.5 bg-bg-secondary border border-border rounded-xl text-sm text-text placeholder:text-text-muted focus:outline-none focus:border-primary transition-colors"
+            className="min-h-10 w-full border-b border-border bg-transparent py-2 pl-9 pr-3 text-sm text-text placeholder:text-text-muted outline-none transition-colors focus:border-primary"
           />
-        </div>
-
-        {actions && <div className="flex items-center gap-2 w-full sm:w-auto justify-end">{actions}</div>}
+        </label>
+        {actions && <div className="flex w-full items-center gap-2 sm:w-auto">{actions}</div>}
       </div>
 
-      {/* Table Content */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="border-b border-border/80 bg-bg-secondary/40 text-xs font-semibold text-text-secondary uppercase tracking-wider">
-              {columns.map((col) => (
-                <th
-                  key={col.key}
-                  onClick={() => handleSort(col.key, col.sortable)}
-                  className={`py-3.5 px-4 select-none ${col.sortable ? 'cursor-pointer hover:text-text' : ''} ${
-                    col.className || ''
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span>{col.header}</span>
-                    {col.sortable && (
-                      <span className="text-text-muted">
-                        {sortKey === col.key ? (
-                          sortDirection === 'asc' ? (
-                            <ChevronUp className="w-3.5 h-3.5 text-primary" />
-                          ) : (
-                            <ChevronDown className="w-3.5 h-3.5 text-primary" />
-                          )
-                        ) : (
-                          <div className="w-3.5 h-3.5 opacity-30">↕</div>
-                        )}
-                      </span>
-                    )}
+      {isLoading ? (
+        <div className="space-y-3 py-4" aria-label="Loading records">
+          {Array.from({ length: 4 }).map((_, index) => <div key={index} className="skeleton-shimmer h-12 border-b border-border bg-bg-secondary/70" />)}
+        </div>
+      ) : paginatedData.length === 0 ? (
+        <div className="py-10"><EmptyState title={emptyTitle} description={emptyDescription} /></div>
+      ) : (
+        <>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="border-b border-border text-[10px] font-semibold uppercase tracking-[0.13em] text-text-muted">
+                  {columns.map((column) => {
+                    const isSorted = sortKey === column.key;
+                    return (
+                      <th key={column.key} scope="col" className={`py-3 pr-5 first:pl-2 last:pr-2 ${column.className ?? ''}`}>
+                        {column.sortable ? (
+                          <button type="button" onClick={() => handleSort(column.key, true)} aria-label={`Sort by ${column.header}${isSorted ? `, currently ${sortDirection}ending` : ''}`} className="inline-flex min-h-8 items-center gap-1.5 text-inherit transition-colors hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                            {column.header}
+                            {isSorted ? sortDirection === 'asc' ? <ChevronUp className="h-3.5 w-3.5 text-primary" /> : <ChevronDown className="h-3.5 w-3.5 text-primary" /> : <span aria-hidden="true" className="text-text-muted/70">↕</span>}
+                          </button>
+                        ) : column.header}
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {paginatedData.map((item) => (
+                  <tr key={keyExtractor(item)} className="border-b border-border/70 transition-colors hover:bg-bg-secondary/60">
+                    {columns.map((column) => <td key={column.key} className={`py-3.5 pr-5 align-middle text-sm text-text first:pl-2 last:pr-2 ${column.className ?? ''}`}>{renderCell(column, item)}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <ul className="divide-y divide-border md:hidden" aria-label="Records">
+            {paginatedData.map((item) => (
+              <li key={keyExtractor(item)} className="space-y-2.5 py-4 first:pt-3">
+                {columns.map((column, index) => (
+                  <div key={column.key} className={`flex min-w-0 items-start justify-between gap-4 ${index === 0 ? 'pb-1' : ''}`}>
+                    <span className="shrink-0 pt-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-text-muted">{column.header}</span>
+                    <div className={`min-w-0 text-right text-sm text-text ${column.className ?? ''}`}>{renderCell(column, item)}</div>
                   </div>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border/50 text-sm">
-            {isLoading ? (
-              // Loading Skeleton
-              Array.from({ length: 5 }).map((_, idx) => (
-                <tr key={idx} className="animate-pulse">
-                  {columns.map((_col, cIdx) => (
-                    <td key={cIdx} className="py-4 px-4">
-                      <div className="h-4 bg-bg-tertiary rounded-md w-3/4" />
-                    </td>
-                  ))}
-                </tr>
-              ))
-            ) : paginatedData.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length} className="py-12">
-                  <EmptyState title={emptyTitle} description={emptyDescription} />
-                </td>
-              </tr>
-            ) : (
-              paginatedData.map((item) => (
-                <tr
-                  key={keyExtractor(item)}
-                  className="hover:bg-bg-secondary/50 transition-colors duration-150 group"
-                >
-                  {columns.map((col) => (
-                    <td key={col.key} className={`py-3.5 px-4 text-text ${col.className || ''}`}>
-                      {col.render ? col.render(item) : String(item[col.key] ?? '')}
-                    </td>
-                  ))}
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Pagination Footer */}
-      {!isLoading && sortedData.length > 0 && (
-        <div className="p-3.5 border-t border-border flex items-center justify-between text-xs text-text-secondary bg-surface/50">
-          <div>
-            Showing <span className="font-medium text-text">{(safePage - 1) * pageSize + 1}</span> to{' '}
-            <span className="font-medium text-text">
-              {Math.min(safePage * pageSize, sortedData.length)}
-            </span>{' '}
-            of <span className="font-medium text-text">{sortedData.length}</span> results
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
-              disabled={safePage === 1}
-              className="p-1.5 rounded-lg border border-border hover:bg-bg-secondary disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
-              aria-label="Previous Page"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <span className="px-2 font-medium text-text">
-              {safePage} / {totalPages}
-            </span>
-            <button
-              onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
-              disabled={safePage === totalPages}
-              className="p-1.5 rounded-lg border border-border hover:bg-bg-secondary disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
-              aria-label="Next Page"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
-    </div>
+
+      {!isLoading && sortedData.length > 0 && (
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3 text-xs text-text-secondary">
+          <p>
+            Showing <span className="font-mono text-text tabular-nums">{(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, sortedData.length)}</span>
+            {' '}of <span className="font-mono text-text tabular-nums">{sortedData.length}</span>
+          </p>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setCurrentPage(Math.max(1, safePage - 1))} disabled={safePage === 1} className="grid h-9 w-9 place-items-center border border-border text-text-secondary transition-colors hover:bg-bg-secondary disabled:cursor-not-allowed disabled:opacity-40" aria-label="Previous Page">
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="min-w-12 text-center font-mono text-text tabular-nums">{safePage} / {totalPages}</span>
+            <button type="button" onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))} disabled={safePage === totalPages} className="grid h-9 w-9 place-items-center border border-border text-text-secondary transition-colors hover:bg-bg-secondary disabled:cursor-not-allowed disabled:opacity-40" aria-label="Next Page">
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </footer>
+      )}
+    </section>
   );
 }

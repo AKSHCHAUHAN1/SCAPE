@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Clock,
   Globe,
   Laptop,
   Monitor,
@@ -91,16 +90,13 @@ export const SettingsSessionsSection: React.FC = () => {
   };
 
   return (
-    <div className="gpu-panel space-y-6">
+    <div className="space-y-7">
       {/* Devices History */}
-      <section className="rounded-2xl border border-border bg-surface p-6 shadow-sm" aria-labelledby="devices-history-heading">
-        <div className="mb-4 flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <Laptop className="h-4 w-4" />
-          </span>
+      <section className="settings-section-surface" aria-labelledby="devices-history-heading">
+        <div className="mb-4">
           <div>
-            <h2 id="devices-history-heading" className="text-base font-bold text-text">Devices history</h2>
-            <p className="text-xs text-text-secondary">
+            <h2 id="devices-history-heading" className="font-display text-lg font-bold text-text">Devices history</h2>
+            <p className="mt-1 text-xs text-text-secondary">
               Browsers and clients used to access this SCAPE account.
             </p>
           </div>
@@ -112,23 +108,23 @@ export const SettingsSessionsSection: React.FC = () => {
             <div className="h-16 rounded-xl bg-bg-secondary" />
           </div>
         ) : error ? (
-          <p className="rounded-xl border border-danger/20 bg-danger/10 px-4 py-3 text-xs text-danger">
+            <p className="border-l-2 border-danger px-3 py-2 text-xs text-danger">
             Could not load device history.
           </p>
         ) : devices.length === 0 ? (
-          <p className="rounded-xl border border-border/60 bg-bg-secondary/60 px-4 py-3 text-xs text-text-muted">
+          <p className="border-y border-border py-3 text-xs text-text-muted">
             No devices recorded yet.
           </p>
         ) : (
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <ul className="divide-y divide-border border-y border-border">
             {devices.map((device) => (
               <li
                 key={device.key}
-                className="rounded-xl border border-border/70 bg-bg-secondary/60 p-4"
+                className="py-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center">
                       {renderDeviceIcon(device.deviceType)}
                     </span>
                     <div className="min-w-0">
@@ -145,7 +141,7 @@ export const SettingsSessionsSection: React.FC = () => {
                   )}
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-[11px] text-text-muted">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-text-muted">
                   <span className="flex items-center gap-1 font-mono">
                     <Globe className="h-3 w-3" />
                     {device.ipAddress || 'IP unavailable'}
@@ -164,15 +160,12 @@ export const SettingsSessionsSection: React.FC = () => {
       </section>
 
       {/* Session History */}
-      <section className="rounded-2xl border border-border bg-surface p-6 shadow-sm" aria-labelledby="session-history-heading">
+      <section className="settings-section-surface" aria-labelledby="session-history-heading">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-secondary/10 text-secondary">
-              <Clock className="h-4 w-4" />
-            </span>
+          <div>
             <div>
-              <h2 id="session-history-heading" className="text-base font-bold text-text">Session history</h2>
-              <p className="text-xs text-text-secondary">
+              <h2 id="session-history-heading" className="font-display text-lg font-bold text-text">Session history</h2>
+              <p className="mt-1 text-xs text-text-secondary">
                 Active, signed-out, revoked, and expired authentication sessions.
               </p>
             </div>
@@ -183,7 +176,7 @@ export const SettingsSessionsSection: React.FC = () => {
               type="button"
               onClick={handleRevokeOthers}
               disabled={revokeOtherMutation.isPending}
-              className="gpu-interactive inline-flex items-center gap-1.5 rounded-xl border border-danger/25 bg-danger/10 px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger hover:text-white disabled:opacity-50"
+              className="gpu-interactive inline-flex min-h-9 items-center gap-1.5 border border-danger/25 px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger hover:text-white disabled:opacity-50"
             >
               <ShieldAlert className="h-3.5 w-3.5" />
               <span>{revokeOtherMutation.isPending ? 'Revoking…' : `Revoke other sessions (${otherActiveCount})`}</span>
@@ -206,11 +199,11 @@ export const SettingsSessionsSection: React.FC = () => {
             <div className="h-14 rounded-xl bg-bg-secondary" />
           </div>
         ) : sessions.length === 0 ? (
-          <p className="rounded-xl border border-border/60 bg-bg-secondary/60 px-4 py-3 text-xs text-text-muted">
+            <p className="border-y border-border py-3 text-xs text-text-muted">
             No sessions recorded yet.
           </p>
         ) : (
-          <ul className="divide-y divide-border/70">
+          <ul className="divide-y divide-border/70 border-y border-border">
             {sessions.map((session) => {
               const badge = formatSessionStatus(session.status, session.revokedReason);
               return (
@@ -221,11 +214,11 @@ export const SettingsSessionsSection: React.FC = () => {
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-semibold text-text">{session.deviceLabel}</span>
-                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.classes}`}>
+                      <span className={`rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${badge.classes}`}>
                         {badge.label}
                       </span>
                       {session.isCurrent && (
-                        <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                        <span className="rounded-sm border border-primary/25 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
                           Current session
                         </span>
                       )}
@@ -244,7 +237,7 @@ export const SettingsSessionsSection: React.FC = () => {
                       type="button"
                       onClick={() => handleRevokeSession(session.id)}
                       disabled={revokeSessionMutation.isPending}
-                      className="gpu-interactive inline-flex items-center gap-1 self-start rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary hover:border-danger/40 hover:bg-danger/10 hover:text-danger sm:self-auto"
+                      className="gpu-interactive inline-flex min-h-9 items-center gap-1 border border-border px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary hover:border-danger/40 hover:bg-danger/10 hover:text-danger sm:self-auto"
                     >
                       <Trash2 className="h-3 w-3" />
                       <span>Revoke</span>

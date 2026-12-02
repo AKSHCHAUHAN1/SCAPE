@@ -1,11 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Bell,
   CheckCircle2,
-  KeyRound,
   Mail,
   ShieldCheck,
-  User as UserIcon,
 } from 'lucide-react';
 import type { NotificationPreferences, User } from '../../types/index.js';
 import {
@@ -192,16 +189,13 @@ export const SettingsDetailsSection: React.FC<SettingsDetailsSectionProps> = ({ 
     .some((key) => notifications[key] !== savedNotifs[key]);
 
   return (
-    <div className="gpu-panel space-y-6">
+    <div className="space-y-7">
       {/* Name & Email */}
-      <section className="rounded-2xl border border-border bg-surface p-6 shadow-sm" aria-labelledby="details-heading">
-        <div className="mb-5 flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <UserIcon className="h-4 w-4" />
-          </span>
+      <section className="settings-section-surface" aria-labelledby="details-heading">
+        <div className="mb-5">
           <div>
-            <h2 id="details-heading" className="text-base font-bold text-text">Details</h2>
-            <p className="text-xs text-text-secondary">Manage your display name and sign-in email address.</p>
+            <h2 id="details-heading" className="font-display text-lg font-bold text-text">Profile details</h2>
+            <p className="mt-1 text-xs text-text-secondary">Manage your display name and sign-in email address.</p>
           </div>
         </div>
 
@@ -218,7 +212,7 @@ export const SettingsDetailsSection: React.FC<SettingsDetailsSectionProps> = ({ 
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
                 placeholder="Your display name"
-                className="w-full rounded-xl border border-border bg-bg-secondary px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted outline-none focus:border-primary"
+                className="min-h-11 w-full rounded-sm border border-border bg-surface px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted outline-none focus:border-primary"
               />
             </div>
 
@@ -234,7 +228,7 @@ export const SettingsDetailsSection: React.FC<SettingsDetailsSectionProps> = ({ 
                 maxLength={255}
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
-                className="w-full rounded-xl border border-border bg-bg-secondary px-3.5 py-2.5 text-sm text-text outline-none focus:border-primary"
+                className="min-h-11 w-full rounded-sm border border-border bg-surface px-3.5 py-2.5 text-sm text-text outline-none focus:border-primary"
               />
             </div>
           </div>
@@ -243,7 +237,7 @@ export const SettingsDetailsSection: React.FC<SettingsDetailsSectionProps> = ({ 
             <button
               type="submit"
               disabled={updateProfileMutation.isPending || !detailsDirty || !emailInput.trim()}
-              className="gpu-interactive rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="gpu-interactive min-h-10 rounded-sm bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {updateProfileMutation.isPending ? 'Saving…' : 'Save details'}
             </button>
@@ -262,14 +256,11 @@ export const SettingsDetailsSection: React.FC<SettingsDetailsSectionProps> = ({ 
       </section>
 
       {/* Password Reset */}
-      <section className="rounded-2xl border border-border bg-surface p-6 shadow-sm" aria-labelledby="password-heading">
-        <div className="mb-5 flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-secondary/10 text-secondary">
-            <KeyRound className="h-4 w-4" />
-          </span>
+      <section className="settings-section-surface" aria-labelledby="password-heading">
+        <div className="mb-5">
           <div>
-            <h2 id="password-heading" className="text-base font-bold text-text">Password reset</h2>
-            <p className="text-xs text-text-secondary">
+            <h2 id="password-heading" className="font-display text-lg font-bold text-text">Password reset</h2>
+            <p className="mt-1 text-xs text-text-secondary">
               Update your account password. Other active sessions are signed out automatically.
             </p>
           </div>
@@ -288,7 +279,7 @@ export const SettingsDetailsSection: React.FC<SettingsDetailsSectionProps> = ({ 
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-xl border border-border bg-bg-secondary px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted outline-none focus:border-primary"
+                className="min-h-11 w-full rounded-sm border border-border bg-surface px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted outline-none focus:border-primary"
               />
             </div>
 
@@ -303,7 +294,7 @@ export const SettingsDetailsSection: React.FC<SettingsDetailsSectionProps> = ({ 
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Min 8 chars, Aa1"
-                className="w-full rounded-xl border border-border bg-bg-secondary px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted outline-none focus:border-primary"
+                className="min-h-11 w-full rounded-sm border border-border bg-surface px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted outline-none focus:border-primary"
               />
             </div>
 
@@ -318,7 +309,7 @@ export const SettingsDetailsSection: React.FC<SettingsDetailsSectionProps> = ({ 
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-xl border border-border bg-bg-secondary px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted outline-none focus:border-primary"
+                className="min-h-11 w-full rounded-sm border border-border bg-surface px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted outline-none focus:border-primary"
               />
             </div>
           </div>
@@ -332,7 +323,7 @@ export const SettingsDetailsSection: React.FC<SettingsDetailsSectionProps> = ({ 
             <button
               type="submit"
               disabled={changePasswordMutation.isPending || !currentPassword || !newPassword || !confirmPassword}
-              className="gpu-interactive rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="gpu-interactive min-h-10 rounded-sm bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {changePasswordMutation.isPending ? 'Updating…' : 'Update password'}
             </button>
@@ -351,14 +342,11 @@ export const SettingsDetailsSection: React.FC<SettingsDetailsSectionProps> = ({ 
       </section>
 
       {/* Notifications Section */}
-      <section className="rounded-2xl border border-border bg-surface p-6 shadow-sm" aria-labelledby="notifications-heading">
-        <div className="mb-5 flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <Bell className="h-4 w-4" />
-          </span>
+      <section className="settings-section-surface" aria-labelledby="notifications-heading">
+        <div className="mb-5">
           <div>
-            <h2 id="notifications-heading" className="text-base font-bold text-text">Notifications</h2>
-            <p className="text-xs text-text-secondary">Choose which operational and security updates you want to receive.</p>
+            <h2 id="notifications-heading" className="font-display text-lg font-bold text-text">Notifications</h2>
+            <p className="mt-1 text-xs text-text-secondary">Choose which operational and security updates you want to receive.</p>
           </div>
         </div>
 
@@ -368,7 +356,7 @@ export const SettingsDetailsSection: React.FC<SettingsDetailsSectionProps> = ({ 
             return (
               <div
                 key={item.key}
-                className="flex items-center justify-between gap-4 rounded-xl border border-border/70 bg-bg-secondary/60 px-4 py-3"
+                className="flex items-center justify-between gap-4 border-b border-border/70 px-1 py-3"
               >
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-text">{item.label}</p>
@@ -403,7 +391,7 @@ export const SettingsDetailsSection: React.FC<SettingsDetailsSectionProps> = ({ 
             <button
               type="submit"
               disabled={updateProfileMutation.isPending || !notifDirty}
-              className="gpu-interactive rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="gpu-interactive min-h-10 rounded-sm bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {updateProfileMutation.isPending ? 'Saving…' : 'Save notifications'}
             </button>

@@ -15,6 +15,7 @@ import { useServiceCostEstimate } from '../../hooks/useCosts.js';
 import type { ServiceTemplate } from '../../types/index.js';
 import type { TechTemplateMeta } from '../../utils/templateMeta.js';
 import { SCAPE_EASE } from '../../components/ui/MotionPrimitives.js';
+import { AnimatedNumber } from '../../components/ui/MotionPrimitives.js';
 
 interface TopologyPreviewProps {
   serviceName: string;
@@ -61,6 +62,7 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
       ec2InstanceType: meta.isApi && computeMode === 'ec2' ? ec2InstanceType : undefined,
       requestedVcpu,
       requestedMemoryGiB,
+      includeDatabase: meta.isApi && includeDatabase,
       expectedDurationHours,
     }),
     [
@@ -71,6 +73,7 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
       ec2InstanceType,
       requestedVcpu,
       requestedMemoryGiB,
+      includeDatabase,
       expectedDurationHours,
     ],
   );
@@ -87,14 +90,16 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
         monthlyUsd: liveEstimate.hourlyEstimateUsd * 730,
         hourlyUsd: liveEstimate.hourlyEstimateUsd,
         source: 'AWS Pricing API' as const,
+        breakdown: [{ label: 'AWS estimate', hourlyUsd: liveEstimate.hourlyEstimateUsd }],
       };
     }
 
     if (!meta.isApi) {
       return {
         monthlyUsd: 1.5,
-        hourlyUsd: 0.002,
+        hourlyUsd: 1.5 / 730,
         source: 'Reference baseline' as const,
+        breakdown: [{ label: 'S3 + CloudFront reference', hourlyUsd: 1.5 / 730 }],
       };
     }
 
@@ -110,12 +115,18 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
               : 0.0832;
     const albHourly = 0.0225;
     const rdsHourly = includeDatabase ? 0.017 : 0;
-    const hourly = computeHourly + albHourly + rdsHourly;
+    const breakdown = [
+      { label: computeMode === 'fargate' ? 'ECS Fargate compute' : `EC2 · ${ec2InstanceType}`, hourlyUsd: computeHourly },
+      { label: 'Application Load Balancer', hourlyUsd: albHourly },
+      ...(includeDatabase ? [{ label: 'RDS PostgreSQL', hourlyUsd: rdsHourly }] : []),
+    ];
+    const hourly = breakdown.reduce((total, line) => total + line.hourlyUsd, 0);
 
     return {
       monthlyUsd: hourly * 730,
       hourlyUsd: hourly,
       source: 'Reference baseline' as const,
+      breakdown,
     };
   }, [liveEstimate, meta.isApi, computeMode, requestedVcpu, requestedMemoryGiB, ec2InstanceType, includeDatabase]);
 
@@ -233,7 +244,7 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
               {/* Compute Node: Fargate vs EC2 */}
               <motion.div
                 layout={!shouldReduce}
-                transition={{ duration: 0.25, ease: SCAPE_EASE }}
+                transition={{ duration: 0.38, ease: SCAPE_EASE }}
                 className="rounded-xl border border-primary/35 bg-primary-light/45 px-3.5 py-3 shadow-xs"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -367,12 +378,21 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
 
         <div className="mt-2 flex items-baseline justify-between gap-2">
           <p className="font-mono text-2xl font-bold tracking-tight text-text tabular-nums">
-            ~${estimatedMonthly.monthlyUsd.toFixed(2)}
+            <AnimatedNumber value={estimatedMonthly.monthlyUsd} decimals={2} prefix="~$" />
             <span className="text-xs font-normal text-text-muted">/mo</span>
           </p>
           <p className="font-mono text-[11px] text-text-muted tabular-nums">
-            ${estimatedMonthly.hourlyUsd.toFixed(4)}/hr
+            <AnimatedNumber value={estimatedMonthly.hourlyUsd} decimals={4} prefix="$" />/hr
           </p>
+        </div>
+
+        <div className="mt-3 space-y-1.5 border-t border-border/70 pt-3">
+          {estimatedMonthly.breakdown.map((line) => (
+            <div key={line.label} className="flex items-center justify-between gap-3 font-mono text-[10px] text-text-muted">
+              <span>{line.label}</span>
+              <span className="tabular-nums">${line.hourlyUsd.toFixed(4)}/hr</span>
+            </div>
+          ))}
         </div>
 
         <p className="mt-2 text-[11px] leading-relaxed text-text-muted">

@@ -128,7 +128,7 @@ test.describe('End-to-End: Services and Platform Navigation', () => {
 
     await page.getByRole('link', { name: 'Service Catalog' }).click();
     await expect(page).toHaveURL(/.*\/services/);
-    await expect(page.getByText('orders-api')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'orders-api', exact: true })).toBeVisible();
 
     await page.getByRole('link', { name: 'Cost Dashboard' }).click();
     await expect(page).toHaveURL(/.*\/costs/);

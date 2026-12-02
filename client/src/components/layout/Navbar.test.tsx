@@ -54,8 +54,8 @@ describe('Navbar Component', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('SCAPE')).toBeInTheDocument();
-    expect(screen.getByText('Cloud platform')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'SCAPE home' })).toBeInTheDocument();
+    expect(screen.queryByText('Cloud platform')).not.toBeInTheDocument();
     expect(screen.queryByText(/Staging/i)).not.toBeInTheDocument();
   });
 

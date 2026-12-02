@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BarChart3,
   Boxes,
+  Command,
   History,
   LayoutDashboard,
   Moon,
@@ -15,6 +16,7 @@ import {
   Settings,
   Sparkles,
   Sun,
+  X,
 } from 'lucide-react';
 import { useServices } from '../../hooks/useServices.js';
 import { useTriggerCostSync } from '../../hooks/useCosts.js';
@@ -33,9 +35,40 @@ interface PaletteItem {
   title: string;
   subtitle?: string;
   shortcut?: string;
+  searchTerms?: string;
   icon: React.ReactNode;
   badge?: React.ReactNode;
   onSelect: () => void;
+}
+
+const GROUP_ORDER: PaletteItem['group'][] = ['Actions', 'Services', 'Navigate'];
+
+function fuzzyScore(value: string, query: string): number | null {
+  const candidate = value.toLowerCase().trim();
+  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  if (!terms.length) return 0;
+
+  let total = 0;
+  for (const term of terms) {
+    const directIndex = candidate.indexOf(term);
+    if (directIndex >= 0) {
+      total += 120 - Math.min(directIndex, 80) - Math.max(0, candidate.length - term.length) * 0.08;
+      continue;
+    }
+
+    let cursor = 0;
+    let firstMatch = -1;
+    let lastMatch = -1;
+    for (const char of term) {
+      const foundAt = candidate.indexOf(char, cursor);
+      if (foundAt < 0) return null;
+      if (firstMatch < 0) firstMatch = foundAt;
+      lastMatch = foundAt;
+      cursor = foundAt + 1;
+    }
+    total += 55 - (lastMatch - firstMatch) - firstMatch * 0.15;
+  }
+  return total;
 }
 
 const CommandPaletteInner: React.FC<{ onClose: () => void }> = ({ onClose }) => {
@@ -43,221 +76,146 @@ const CommandPaletteInner: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const shouldReduce = useReducedMotion();
   const { resolvedTheme, toggleTheme } = useThemeStore();
   const { data: services = [] } = useServices();
-  const triggerSync = useTriggerCostSync();
-
+  const costSync = useTriggerCostSync();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [feedback, setFeedback] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     inputRef.current?.focus();
+    return () => previousFocusRef.current?.focus();
   }, []);
 
   const items = useMemo<PaletteItem[]>(() => {
-    const q = query.trim().toLowerCase();
-
-    const navItems: PaletteItem[] = [
+    const navigationItems: PaletteItem[] = [
       {
-        id: 'nav-dashboard',
-        group: 'Navigate',
-        title: 'Platform Dashboard',
-        subtitle: 'Overview, health, deployments, and spend',
-        shortcut: 'G D',
-        icon: <LayoutDashboard className="h-4 w-4 text-primary" />,
-        onSelect: () => {
-          navigate('/dashboard');
-          onClose();
-        },
+        id: 'nav-dashboard', group: 'Navigate', title: 'Platform Dashboard', subtitle: 'Overview, health, deployments, and spend', shortcut: 'G D',
+        searchTerms: 'home overview metrics', icon: <LayoutDashboard className="h-4 w-4" />,
+        onSelect: () => { navigate('/dashboard'); onClose(); },
       },
       {
-        id: 'nav-services',
-        group: 'Navigate',
-        title: 'Service Catalog',
-        subtitle: 'Browse and manage provisioned cloud services',
-        shortcut: 'G S',
-        icon: <Boxes className="h-4 w-4 text-primary" />,
-        onSelect: () => {
-          navigate('/services');
-          onClose();
-        },
+        id: 'nav-services', group: 'Navigate', title: 'Service Catalog', subtitle: 'Browse and manage provisioned cloud services', shortcut: 'G S',
+        searchTerms: 'applications infrastructure list', icon: <Boxes className="h-4 w-4" />,
+        onSelect: () => { navigate('/services'); onClose(); },
       },
       {
-        id: 'nav-create',
-        group: 'Navigate',
-        title: 'Create New Service',
-        subtitle: 'Launch provisioning wizard & live topology preview',
-        shortcut: 'G N',
-        icon: <Plus className="h-4 w-4 text-primary" />,
-        onSelect: () => {
-          navigate('/services/new');
-          onClose();
-        },
+        id: 'nav-create', group: 'Navigate', title: 'Create New Service', subtitle: 'Configure compute, region, and a service template', shortcut: 'G N',
+        searchTerms: 'new deploy provision create application', icon: <Plus className="h-4 w-4" />,
+        onSelect: () => { navigate('/services/new'); onClose(); },
       },
       {
-        id: 'nav-costs',
-        group: 'Navigate',
-        title: 'Cost Dashboard',
-        subtitle: 'AWS Cost Explorer trends and service breakdown',
-        shortcut: 'G C',
-        icon: <BarChart3 className="h-4 w-4 text-primary" />,
-        onSelect: () => {
-          navigate('/costs');
-          onClose();
-        },
+        id: 'nav-costs', group: 'Navigate', title: 'Cost Dashboard', subtitle: 'AWS Cost Explorer trends and service breakdown', shortcut: 'G C',
+        searchTerms: 'billing expenses spend budget', icon: <BarChart3 className="h-4 w-4" />,
+        onSelect: () => { navigate('/costs'); onClose(); },
       },
       {
-        id: 'nav-history',
-        group: 'Navigate',
-        title: 'Service History & Archives',
-        subtitle: 'Inspect decommissioned services, logs, and costs',
-        shortcut: 'G H',
-        icon: <History className="h-4 w-4 text-primary" />,
-        onSelect: () => {
-          navigate('/history');
-          onClose();
-        },
+        id: 'nav-history', group: 'Navigate', title: 'Service History & Archives', subtitle: 'Inspect decommissioned services, runs, and costs', shortcut: 'G H',
+        searchTerms: 'archive deleted logs past', icon: <History className="h-4 w-4" />,
+        onSelect: () => { navigate('/history'); onClose(); },
       },
       {
-        id: 'nav-settings',
-        group: 'Navigate',
-        title: 'Workspace Settings',
-        subtitle: 'Profile, AWS defaults, sessions, and appearance',
-        shortcut: 'G ,',
-        icon: <Settings className="h-4 w-4 text-primary" />,
-        onSelect: () => {
-          navigate('/settings');
-          onClose();
-        },
+        id: 'nav-settings', group: 'Navigate', title: 'Workspace Settings', subtitle: 'Profile, AWS defaults, sessions, and appearance', shortcut: 'G ,',
+        searchTerms: 'account preferences user aws theme devices', icon: <Settings className="h-4 w-4" />,
+        onSelect: () => { navigate('/settings'); onClose(); },
       },
     ];
 
-    const actionItems: PaletteItem[] = [
+    const actions: PaletteItem[] = [
       {
-        id: 'act-new-service',
-        group: 'Actions',
-        title: 'Deploy Service',
-        subtitle: 'Start a new Terraform-backed service',
-        icon: <Sparkles className="h-4 w-4 text-primary" />,
-        onSelect: () => {
-          navigate('/services/new');
-          onClose();
-        },
+        id: 'act-deploy', group: 'Actions', title: 'Deploy a Service', subtitle: 'Start a new Terraform-backed service',
+        searchTerms: 'create provision launch', icon: <Sparkles className="h-4 w-4" />,
+        onSelect: () => { navigate('/services/new'); onClose(); },
       },
       {
-        id: 'act-theme',
-        group: 'Actions',
-        title: resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode',
-        subtitle: `Currently using ${resolvedTheme === 'dark' ? 'Obsidian Cloud Studio' : 'Warm Architectural Paper'}`,
-        icon:
-          resolvedTheme === 'dark' ? (
-            <Sun className="h-4 w-4 text-amber-400" />
-          ) : (
-            <Moon className="h-4 w-4 text-primary" />
-          ),
-        onSelect: () => {
-          toggleTheme();
-          onClose();
-        },
+        id: 'act-theme', group: 'Actions', title: resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+        subtitle: `Change to ${resolvedTheme === 'dark' ? 'Architectural Paper' : 'Obsidian Studio'}`,
+        searchTerms: 'theme appearance contrast', icon: resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />,
+        onSelect: () => { toggleTheme(); onClose(); },
       },
       {
-        id: 'act-sync-costs',
-        group: 'Actions',
-        title: 'Sync AWS Costs',
-        subtitle: 'Fetch latest tagged billing records from AWS Cost Explorer',
-        icon: (
-          <RefreshCw
-            className={`h-4 w-4 text-primary ${triggerSync.isPending ? 'animate-spin' : ''}`}
-          />
-        ),
+        id: 'act-sync-costs', group: 'Actions', title: costSync.isPending ? 'Syncing AWS costs…' : 'Sync AWS Costs',
+        subtitle: 'Fetch the latest tagged billing records', searchTerms: 'refresh billing update cost explorer',
+        icon: <RefreshCw className={`h-4 w-4 ${costSync.isPending ? 'animate-spin' : ''}`} />,
         onSelect: () => {
-          setFeedback('Syncing AWS costs…');
-          triggerSync.mutate(undefined, {
-            onSuccess: (res) => {
-              setFeedback(`Synced ${res.syncedCount} cost record(s).`);
-              window.setTimeout(() => onClose(), 550);
-            },
-            onError: () => {
-              setFeedback('Cost sync unavailable — opening Cost Dashboard.');
-              window.setTimeout(() => {
-                navigate('/costs');
-                onClose();
-              }, 600);
-            },
+          setFeedback('Requesting a fresh Cost Explorer sync…');
+          costSync.mutate(undefined, {
+            onSuccess: (result) => setFeedback(`Sync complete · ${result.syncedCount} cost record(s).`),
+            onError: () => setFeedback('Cost sync is unavailable. Open the Cost Dashboard to review status.'),
           });
         },
       },
     ];
 
-    const serviceItems: PaletteItem[] = services.slice(0, 20).map((svc) => ({
-      id: `svc-${svc.id}`,
+    const serviceItems: PaletteItem[] = services.slice(0, 30).map((service) => ({
+      id: `svc-${service.id}`,
       group: 'Services',
-      title: svc.name,
-      subtitle: `${svc.templateName || svc.templateType || 'Cloud service'} · ${svc.region}`,
-      icon: <Server className="h-4 w-4 text-text-secondary" />,
-      badge: <StatusBadge status={svc.status} size="sm" />,
-      onSelect: () => {
-        navigate(`/services/${svc.id}`);
-        onClose();
-      },
+      title: service.name,
+      subtitle: `${service.templateName || service.templateType || 'Cloud service'} · ${service.region}`,
+      searchTerms: `${service.status} ${service.region} ${service.templateName || ''} ${service.computeMode || ''}`,
+      icon: <Server className="h-4 w-4" />,
+      badge: <StatusBadge status={service.status} size="sm" />,
+      onSelect: () => { navigate(`/services/${service.id}`); onClose(); },
     }));
 
-    const all = [...actionItems, ...navItems, ...serviceItems];
-    if (!q) return all;
+    const allItems = [...actions, ...serviceItems, ...navigationItems];
+    const search = query.trim();
+    if (!search) return allItems;
 
-    return all.filter(
-      (item) =>
-        item.title.toLowerCase().includes(q) ||
-        (item.subtitle && item.subtitle.toLowerCase().includes(q)) ||
-        item.group.toLowerCase().includes(q),
-    );
-  }, [query, services, resolvedTheme, toggleTheme, navigate, onClose, triggerSync]);
+    return allItems
+      .map((item) => ({
+        item,
+        score: Math.max(
+          fuzzyScore(item.title, search) ?? -1,
+          fuzzyScore(`${item.subtitle || ''} ${item.searchTerms || ''} ${item.group}`, search) ?? -1,
+        ),
+      }))
+      .filter(({ score }) => score >= 0)
+      .sort((a, b) => b.score - a.score)
+      .map(({ item }) => item);
+  }, [query, services, resolvedTheme, toggleTheme, navigate, onClose, costSync]);
+
+  useEffect(() => { setActiveIndex(0); }, [query]);
 
   useEffect(() => {
-    setActiveIndex(0);
-  }, [query]);
+    const activeOption = optionRefs.current[activeIndex];
+    if (typeof activeOption?.scrollIntoView === 'function') {
+      activeOption.scrollIntoView({ block: 'nearest' });
+    }
+  }, [activeIndex]);
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
         onClose();
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setActiveIndex((prev) => (items.length ? (prev + 1) % items.length : 0));
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setActiveIndex((prev) => (items.length ? (prev - 1 + items.length) % items.length : 0));
-      } else if (e.key === 'Enter' && items[activeIndex]) {
-        e.preventDefault();
+      } else if (event.key === 'ArrowDown' && items.length) {
+        event.preventDefault();
+        setActiveIndex((index) => (index + 1) % items.length);
+      } else if (event.key === 'ArrowUp' && items.length) {
+        event.preventDefault();
+        setActiveIndex((index) => (index - 1 + items.length) % items.length);
+      } else if (event.key === 'Enter' && items[activeIndex]) {
+        event.preventDefault();
         items[activeIndex].onSelect();
       }
     };
-
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [items, activeIndex, onClose]);
 
-  const grouped = useMemo(() => {
-    const groups: Array<{ label: PaletteItem['group']; entries: Array<{ item: PaletteItem; idx: number }> }> = [
-      { label: 'Actions', entries: [] },
-      { label: 'Services', entries: [] },
-      { label: 'Navigate', entries: [] },
-    ];
-    items.forEach((item, idx) => {
-      const target = groups.find((g) => g.label === item.group);
-      target?.entries.push({ item, idx });
-    });
-    return groups.filter((g) => g.entries.length > 0);
-  }, [items]);
+  const grouped = useMemo(() => GROUP_ORDER.map((group) => ({
+    label: group,
+    entries: items.flatMap((item, index) => item.group === group ? [{ item, index }] : []),
+  })).filter((group) => group.entries.length), [items]);
+
+  const activeItemId = items[activeIndex] ? `command-option-${items[activeIndex].id}` : undefined;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh]"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Command palette"
-    >
+    <div className="command-overlay">
       <motion.button
         type="button"
         aria-label="Close command palette"
@@ -265,108 +223,93 @@ const CommandPaletteInner: React.FC<{ onClose: () => void }> = ({ onClose }) => 
         initial={shouldReduce ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.16 }}
-        className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+        transition={{ duration: 0.3, ease: SCAPE_EASE }}
+        className="command-overlay__scrim"
       />
-
-      <motion.div
-        initial={shouldReduce ? false : { opacity: 0, y: -10, scale: 0.98 }}
+      <motion.section
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        initial={shouldReduce ? false : { opacity: 0, y: -12, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={shouldReduce ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.98 }}
-        transition={{ duration: 0.2, ease: SCAPE_EASE }}
-        className="relative z-10 w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl shadow-black/30"
+        exit={shouldReduce ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.99 }}
+        transition={{ duration: 0.36, ease: SCAPE_EASE }}
+        className="command-palette"
       >
-        <div className="flex items-center gap-3 border-b border-border px-4 py-3.5">
-          <Search className="h-4 w-4 shrink-0 text-text-muted" />
+        <div className="command-palette__search-row">
+          <Search className="command-palette__search-icon" aria-hidden="true" />
           <input
             ref={inputRef}
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to a page, search services, or run an action…"
-            className="w-full bg-transparent text-sm text-text placeholder:text-text-muted outline-none"
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Find a service, page, or action…"
+            className="command-palette__input"
             aria-label="Search commands and services"
+            aria-controls="command-results"
+            aria-activedescendant={activeItemId}
+            autoComplete="off"
+            spellCheck={false}
           />
-          <kbd className="hidden rounded-md border border-border bg-bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-text-muted sm:inline-block">
-            ESC
-          </kbd>
+          <kbd className="command-palette__escape">ESC</kbd>
+          <button type="button" onClick={onClose} aria-label="Close command palette" className="command-palette__close"><X className="h-4 w-4" /></button>
         </div>
 
-        {feedback && (
-          <div className="border-b border-border bg-primary/10 px-4 py-2 text-xs font-medium text-primary" role="status">
-            {feedback}
-          </div>
-        )}
+        {feedback && <div className="command-palette__feedback" role="status">{feedback}</div>}
 
-        <div className="max-h-[360px] overflow-y-auto p-2">
+        <div id="command-results" className="command-palette__results scape-scrollbar" role="listbox" aria-label="Matching commands">
           {grouped.length === 0 ? (
-            <div className="py-10 text-center text-xs text-text-muted">
-              No matching pages, services, or actions found for "{query}".
+            <div className="command-palette__empty">
+              <span className="command-palette__empty-glyph"><Search className="h-4 w-4" /></span>
+              <span className="command-palette__empty-title">No matches found</span>
+              <span className="command-palette__empty-copy">Try a service name, region, page, or action.</span>
             </div>
-          ) : (
-            grouped.map((group) => (
-              <div key={group.label} className="mb-2 last:mb-0">
-                <p className="px-3 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-text-muted">
-                  {group.label}
-                </p>
-                <div className="space-y-0.5">
-                  {group.entries.map(({ item, idx }) => {
-                    const active = idx === activeIndex;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onMouseEnter={() => setActiveIndex(idx)}
-                        onClick={item.onSelect}
-                        className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
-                          active
-                            ? 'bg-primary/10 text-text'
-                            : 'text-text-secondary hover:bg-bg-secondary/70'
-                        }`}
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-bg-secondary/80">
-                            {item.icon}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-semibold text-text">{item.title}</p>
-                            {item.subtitle && (
-                              <p className="truncate text-[11px] text-text-muted">{item.subtitle}</p>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="flex shrink-0 items-center gap-2">
-                          {item.badge}
-                          {item.shortcut && (
-                            <kbd className="hidden rounded border border-border bg-bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-text-muted sm:inline-block">
-                              {item.shortcut}
-                            </kbd>
-                          )}
-                          {active && <ArrowRight className="h-3.5 w-3.5 text-primary" />}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+          ) : grouped.map((group) => (
+            <section className="command-palette__group" key={group.label} aria-label={group.label}>
+              <h2 className="command-palette__group-title">{group.label}</h2>
+              <div className="command-palette__options">
+                {group.entries.map(({ item, index }) => {
+                  const active = index === activeIndex;
+                  return (
+                    <button
+                      ref={(node) => { optionRefs.current[index] = node; }}
+                      id={`command-option-${item.id}`}
+                      role="option"
+                      aria-selected={active}
+                      key={item.id}
+                      type="button"
+                      onMouseEnter={() => setActiveIndex(index)}
+                      onClick={item.onSelect}
+                      className={`command-palette__option gpu-interactive ${active ? 'is-active' : ''}`}
+                    >
+                      <span className={`command-palette__option-icon ${active ? 'is-active' : ''}`}>{item.icon}</span>
+                      <span className="command-palette__option-copy">
+                        <span className="command-palette__option-title">{item.title}</span>
+                        {item.subtitle && <span className="command-palette__option-subtitle">{item.subtitle}</span>}
+                      </span>
+                      <span className="command-palette__option-meta">
+                        {item.badge}
+                        {item.shortcut && <kbd>{item.shortcut}</kbd>}
+                        {active && <ArrowRight className="command-palette__option-arrow" aria-hidden="true" />}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-            ))
-          )}
+            </section>
+          ))}
         </div>
 
-        <div className="flex items-center justify-between border-t border-border bg-bg-secondary/40 px-4 py-2 text-[11px] text-text-muted">
-          <span>Use ↑↓ to navigate · ↵ to select</span>
-          <span className="font-mono">SCAPE Command</span>
+        <div className="command-palette__footer">
+          <span><kbd>↑</kbd><kbd>↓</kbd> to navigate</span>
+          <span><kbd>↵</kbd> to open</span>
+          <span className="command-palette__footer-brand"><Command className="h-3 w-3" /> SCAPE / COMMAND</span>
         </div>
-      </motion.div>
+      </motion.section>
     </div>
   );
 };
 
-export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose }) => {
-  return (
-    <AnimatePresence>
-      {open && <CommandPaletteInner onClose={onClose} />}
-    </AnimatePresence>
-  );
-};
+export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose }) => (
+  <AnimatePresence>{open && <CommandPaletteInner onClose={onClose} />}</AnimatePresence>
+);

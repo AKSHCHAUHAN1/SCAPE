@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
-  Cloud,
   Cpu,
   Globe,
   Layers,
@@ -85,15 +84,12 @@ export const SettingsAwsSection: React.FC<SettingsAwsSectionProps> = ({ profile 
   };
 
   return (
-    <section className="gpu-panel rounded-2xl border border-border bg-surface p-6 shadow-sm space-y-6" aria-labelledby="aws-settings-heading">
+    <section className="settings-section-surface space-y-6" aria-labelledby="aws-settings-heading">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <Cloud className="h-4 w-4" />
-          </span>
+        <div>
           <div>
-            <h2 id="aws-settings-heading" className="text-base font-bold text-text">AWS connected settings</h2>
-            <p className="text-xs text-text-secondary">
+            <h2 id="aws-settings-heading" className="font-display text-lg font-bold text-text">AWS connected settings</h2>
+            <p className="mt-1 text-xs text-text-secondary">
               Review backend AWS connectivity and save your preferred default region, environment, and EC2 instance type.
             </p>
           </div>
@@ -113,17 +109,17 @@ export const SettingsAwsSection: React.FC<SettingsAwsSectionProps> = ({ profile 
 
       {/* Safe backend connection summary */}
       <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-        <div className="rounded-xl border border-border/70 bg-bg-secondary/60 p-3.5">
+        <div className="border-l border-border pl-3">
           <span className="text-[11px] text-text-muted">Control-plane region</span>
           <p className="mt-1 font-mono font-semibold text-text">{aws?.controlPlaneRegion ?? 'ap-south-1'}</p>
         </div>
-        <div className="rounded-xl border border-border/70 bg-bg-secondary/60 p-3.5">
+        <div className="border-l border-border pl-3">
           <span className="text-[11px] text-text-muted">Cost Explorer sync</span>
           <p className="mt-1 font-semibold text-text">
             {aws?.costExplorerConnected ? 'Connected' : 'Not configured'}
           </p>
         </div>
-        <div className="rounded-xl border border-border/70 bg-bg-secondary/60 p-3.5">
+        <div className="border-l border-border pl-3">
           <span className="text-[11px] text-text-muted">Terraform state bucket</span>
           <p className="mt-1 truncate font-mono font-semibold text-text">{aws?.stateBucket ?? 'scape-tf-state'}</p>
         </div>
@@ -143,7 +139,7 @@ export const SettingsAwsSection: React.FC<SettingsAwsSectionProps> = ({ profile 
             onChange={(e) => setDefaultRegion(e.target.value.toLowerCase())}
             placeholder="e.g. ap-south-1"
             aria-invalid={!isRegionValid}
-            className="w-full rounded-xl border border-border bg-bg-secondary px-3.5 py-2.5 font-mono text-sm text-text placeholder:text-text-muted outline-none focus:border-primary"
+            className="min-h-11 w-full rounded-sm border border-border bg-surface px-3.5 py-2.5 font-mono text-sm text-text placeholder:text-text-muted outline-none focus:border-primary"
           />
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] text-text-muted">Presets:</span>
@@ -152,7 +148,7 @@ export const SettingsAwsSection: React.FC<SettingsAwsSectionProps> = ({ profile 
                 key={region}
                 type="button"
                 onClick={() => setDefaultRegion(region)}
-                className={`gpu-interactive rounded-lg border px-2 py-0.5 font-mono text-[11px] ${
+                className={`gpu-interactive rounded-sm border px-2 py-1 font-mono text-[11px] ${
                   trimmedRegion === region
                     ? 'border-primary bg-primary/10 font-semibold text-primary'
                     : 'border-border bg-bg-secondary text-text-secondary hover:text-text'
@@ -177,7 +173,7 @@ export const SettingsAwsSection: React.FC<SettingsAwsSectionProps> = ({ profile 
                 type="button"
                 onClick={() => setDefaultEnvironment(env)}
                 aria-pressed={defaultEnvironment === env}
-                className={`gpu-interactive rounded-xl border px-3.5 py-2 text-xs font-medium capitalize ${
+                className={`gpu-interactive rounded-sm border px-3.5 py-2 text-xs font-medium capitalize ${
                   defaultEnvironment === env
                     ? 'border-secondary bg-secondary/15 font-semibold text-secondary'
                     : 'border-border bg-bg-secondary text-text-secondary hover:text-text'
@@ -200,7 +196,7 @@ export const SettingsAwsSection: React.FC<SettingsAwsSectionProps> = ({ profile 
               id="settings-aws-ec2-select"
               value={EC2_INSTANCE_OPTIONS.some((opt) => opt.type === trimmedInstance) ? trimmedInstance : ''}
               onChange={(e) => setDefaultEc2InstanceType(e.target.value)}
-              className="w-full rounded-xl border border-border bg-bg-secondary px-3.5 py-2.5 text-sm text-text outline-none focus:border-primary"
+              className="min-h-11 w-full rounded-sm border border-border bg-surface px-3.5 py-2.5 text-sm text-text outline-none focus:border-primary"
             >
               <option value="">Custom or unset</option>
               {EC2_INSTANCE_OPTIONS.map((opt) => (
@@ -223,7 +219,7 @@ export const SettingsAwsSection: React.FC<SettingsAwsSectionProps> = ({ profile 
               onChange={(e) => setDefaultEc2InstanceType(e.target.value.toLowerCase())}
               placeholder="e.g. t3.small"
               aria-invalid={!isInstanceValid}
-              className="w-full rounded-xl border border-border bg-bg-secondary px-3.5 py-2.5 font-mono text-sm text-text placeholder:text-text-muted outline-none focus:border-primary"
+              className="min-h-11 w-full rounded-sm border border-border bg-surface px-3.5 py-2.5 font-mono text-sm text-text placeholder:text-text-muted outline-none focus:border-primary"
             />
           </div>
         </div>
@@ -232,7 +228,7 @@ export const SettingsAwsSection: React.FC<SettingsAwsSectionProps> = ({ profile 
           <button
             type="submit"
             disabled={updateProfileMutation.isPending || !isDirty || !isRegionValid || !isInstanceValid}
-            className="gpu-interactive rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="gpu-interactive min-h-10 rounded-sm bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {updateProfileMutation.isPending ? 'Saving…' : 'Save AWS settings'}
           </button>

@@ -55,8 +55,17 @@ export function applyThemeToDocument(resolved: ResolvedTheme, disableTransitions
   root.style.colorScheme = resolved;
 }
 
-function applyThemeWithViewTransition(resolved: ResolvedTheme): void {
+export interface ThemeTransitionOrigin {
+  x: number;
+  y: number;
+}
+
+function applyThemeWithViewTransition(
+  resolved: ResolvedTheme,
+  origin?: ThemeTransitionOrigin,
+): void {
   if (typeof document === 'undefined') return;
+  const root = document.documentElement;
   const docWithTransition = document as Document & {
     startViewTransition?: (updateCallback: () => void) => { finished?: Promise<void> };
   };
@@ -65,10 +74,25 @@ function applyThemeWithViewTransition(resolved: ResolvedTheme): void {
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  if (typeof docWithTransition.startViewTransition === 'function' && !prefersReduced) {
-    docWithTransition.startViewTransition(() => {
+  if (typeof docWithTransition.startViewTransition === 'function' && !prefersReduced && typeof window !== 'undefined') {
+    const transitionX = origin?.x ?? window.innerWidth / 2;
+    const transitionY = origin?.y ?? window.innerHeight / 2;
+    root.style.setProperty('--theme-origin-x', `${transitionX}px`);
+    root.style.setProperty('--theme-origin-y', `${transitionY}px`);
+    root.classList.add('theme-switching');
+    const transition = docWithTransition.startViewTransition(() => {
       applyThemeToDocument(resolved, false);
     });
+    const clearTransitionOrigin = () => {
+      root.style.removeProperty('--theme-origin-x');
+      root.style.removeProperty('--theme-origin-y');
+      root.classList.remove('theme-switching');
+    };
+    if (transition.finished) {
+      transition.finished.then(clearTransitionOrigin, clearTransitionOrigin);
+    } else {
+      window.setTimeout(clearTransitionOrigin, 1300);
+    }
     return;
   }
 
@@ -79,7 +103,7 @@ interface ThemeState {
   preference: ThemePreference;
   resolvedTheme: ResolvedTheme;
   setTheme: (preference: ThemePreference) => void;
-  toggleTheme: () => void;
+  toggleTheme: (origin?: ThemeTransitionOrigin) => void;
 }
 
 const initialPreference = readStoredPreference();
@@ -96,9 +120,12 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
     set({ preference, resolvedTheme });
   },
 
-  toggleTheme: () => {
+  toggleTheme: (origin) => {
     const next: ThemePreference = get().resolvedTheme === 'dark' ? 'light' : 'dark';
-    get().setTheme(next);
+    const resolvedTheme = resolveTheme(next);
+    writeStoredPreference(next);
+    applyThemeWithViewTransition(resolvedTheme, origin);
+    set({ preference: next, resolvedTheme });
   },
 }));
 
