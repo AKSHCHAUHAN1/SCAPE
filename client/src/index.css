@@ -1,23 +1,24 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #EDF1F7;
-  --color-bg-secondary: #E4EAF3;
-  --color-bg-tertiary: #D9E1ED;
-  --color-surface: #FAFCFF;
-  --color-border: #C9D4E4;
-  --color-text: #171C26;
-  --color-text-secondary: #37445A;
-  --color-text-muted: #59677D;
-  --color-primary: #364CE2;
-  --color-primary-hover: #293ED1;
-  --color-primary-ink: #364CE2;
-  --color-primary-light: #EBEEFF;
-  --color-secondary: #0D7C7B;
+  /* Light palette (reversed Image 2: #F0F0F0 -> #A4C8E1 -> #4A6E8D -> #2C3E50 -> #1B3A57) */
+  --color-bg: #F0F0F0;
+  --color-bg-secondary: #DCE8F2;
+  --color-bg-tertiary: #C2D9EB;
+  --color-surface: #FFFFFF;
+  --color-border: #A4C8E1;
+  --color-text: #1B3A57;
+  --color-text-secondary: #2C3E50;
+  --color-text-muted: #4A6E8D;
+  --color-primary: #4A6E8D;
+  --color-primary-hover: #1B3A57;
+  --color-primary-ink: #1B3A57;
+  --color-primary-light: #DCEBF5;
+  --color-secondary: #4A6E8D;
   --color-success: #087653;
   --color-warning: #9A5B0A;
   --color-danger: #C32E45;
-  --color-info: #245DC4;
+  --color-info: #4A6E8D;
 
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
@@ -33,20 +34,20 @@
 @layer base {
   :root {
     font-size: 18px;
-    --color-chart-axis: #526076;
-    --color-chart-grid: #D5DCE6;
-    --color-chart-stroke: #364CE2;
-    --color-primary-rgb: 54 76 226;
-    --page-glow: rgb(54 76 226 / 9%);
-    --surface-sheen: linear-gradient(145deg, rgb(255 255 255 / 74%), rgb(255 255 255 / 24%) 36%, transparent 76%);
-    --glass-fill: color-mix(in srgb, var(--color-surface) 83%, transparent);
-    --glass-edge: rgb(255 255 255 / 90%);
-    --glass-edge-shadow: rgb(112 131 170 / 30%);
-    --glass-inset: rgb(255 255 255 / 76%);
-    --glass-shadow: 0 22px 58px -38px rgb(28 43 74 / 35%), 0 8px 18px -12px rgb(42 60 96 / 18%);
-    --specular-border: rgb(255 255 255 / 72%);
-    --spotlight-glow: rgb(54 76 226 / 13%);
-    --spotlight-border: rgb(54 76 226 / 56%);
+    --color-chart-axis: #2C3E50;
+    --color-chart-grid: #A4C8E1;
+    --color-chart-stroke: #4A6E8D;
+    --color-primary-rgb: 74 110 141;
+    --page-glow: rgb(164 200 225 / 32%);
+    --surface-sheen: linear-gradient(145deg, rgb(255 255 255 / 80%), rgb(164 200 225 / 14%) 42%, transparent 78%);
+    --glass-fill: color-mix(in srgb, var(--color-surface) 92%, #F0F0F0);
+    --glass-edge: #A4C8E1;
+    --glass-edge-shadow: rgb(27 58 87 / 20%);
+    --glass-inset: rgb(255 255 255 / 82%);
+    --glass-shadow: 0 22px 58px -36px rgb(27 58 87 / 24%), 0 8px 18px -12px rgb(44 62 80 / 14%);
+    --specular-border: #A4C8E1;
+    --spotlight-glow: rgb(164 200 225 / 26%);
+    --spotlight-border: rgb(74 110 141 / 62%);
     --motion-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
     --mx: 50%;
     --my: 50%;
@@ -58,48 +59,48 @@
     font-optical-sizing: auto;
   }
 
+  /* Dark theme matched to Voxel palette (#04060d canvas, rgba(12,17,30,.75) glass, rgba(15,22,41,.92) cards, #6d28d9/#7c3aed/#c4b5fd violet) */
   html.dark {
-    --color-bg: #0B132B;
-    --color-bg-secondary: #22304D;
-    --color-bg-tertiary: #3A506B;
-    --color-surface: #1C2541;
-    --color-border: #3A506B;
-    --color-text: #FFFFFF;
-    --color-text-secondary: #FFFFFF;
-    --color-text-muted: #FFFFFF;
-    --color-primary: #5BC0BE;
-    --color-primary-hover: #3F9E9C;
-    --color-primary-ink: #5BC0BE;
-    --color-primary-light: #243756;
-    --color-secondary: #5BC0BE;
-    --color-success: #5BC0BE;
-    --color-warning: #FFD071;
-    --color-danger: #FF879B;
-    --color-info: #5BC0BE;
-    --color-chart-axis: #FFFFFF;
-    --color-chart-grid: #3A506B;
-    --color-chart-stroke: #5BC0BE;
-    --color-primary-rgb: 91 192 190;
-    --page-glow: rgb(91 192 190 / 14%);
-    --surface-sheen: linear-gradient(145deg, rgb(91 192 190 / 12%), rgb(58 80 107 / 22%) 42%, transparent 78%);
-    --glass-fill: rgb(28 37 65 / 95%);
-    --glass-edge: rgb(91 192 190 / 38%);
-    --glass-edge-shadow: rgb(11 19 43 / 90%);
-    --glass-inset: rgb(91 192 190 / 14%);
-    --glass-shadow: 0 24px 64px -32px rgb(11 19 43 / 90%), 0 8px 24px -16px rgb(11 19 43 / 75%);
-    --specular-border: rgb(91 192 190 / 38%);
-    --spotlight-glow: rgb(91 192 190 / 22%);
-    --spotlight-border: rgb(91 192 190 / 78%);
+    --color-bg: #04060d;
+    --color-bg-secondary: #0f172a;
+    --color-bg-tertiary: #1e293b;
+    --color-surface: #0c111e;
+    --color-border: rgba(255, 255, 255, 0.12);
+    --color-text: #f8fafc;
+    --color-text-secondary: #cbd5e1;
+    --color-text-muted: #94a3b8;
+    --color-primary: #7c3aed;
+    --color-primary-hover: #6d28d9;
+    --color-primary-ink: #c4b5fd;
+    --color-primary-light: rgba(139, 92, 246, 0.16);
+    --color-secondary: #a5b4fc;
+    --color-success: #34d399;
+    --color-warning: #fbbf24;
+    --color-danger: #fb7185;
+    --color-info: #a5b4fc;
+    --color-chart-axis: #94a3b8;
+    --color-chart-grid: rgba(255, 255, 255, 0.1);
+    --color-chart-stroke: #c4b5fd;
+    --color-primary-rgb: 124 58 237;
+    --page-glow: rgba(139, 92, 246, 0.15);
+    --surface-sheen: linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02) 40%, transparent 78%);
+    --glass-fill: rgba(12, 17, 30, 0.75);
+    --glass-edge: rgba(255, 255, 255, 0.14);
+    --glass-edge-shadow: rgba(0, 0, 0, 0.8);
+    --glass-inset: rgba(255, 255, 255, 0.14);
+    --glass-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.8), 0 8px 24px -16px rgba(0, 0, 0, 0.65);
+    --specular-border: rgba(255, 255, 255, 0.12);
+    --spotlight-glow: rgba(139, 92, 246, 0.16);
+    --spotlight-border: rgba(129, 140, 248, 0.5);
     --motion-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
     color-scheme: dark;
   }
 
+  html.dark,
   html.dark body {
-    color: #FFFFFF;
-    background-color: #0B132B;
-    background-image:
-      radial-gradient(55% 40% at 88% 0%, rgb(91 192 190 / 12%), transparent 70%),
-      radial-gradient(45% 35% at 10% 100%, rgb(58 80 107 / 24%), transparent 70%);
+    color: #f8fafc;
+    background-color: #04060d;
+    background-image: none;
   }
 
   html {
@@ -819,73 +820,141 @@ html.theme-switching *::after {
   :root:not(.dark) .text-emerald-400,
   :root:not(.dark) .text-emerald-300 { color: #067647; }
   :root:not(.dark) .text-indigo-400,
-  :root:not(.dark) .text-indigo-300 { color: #364CE2; }
+  :root:not(.dark) .text-indigo-300 { color: #4A6E8D; }
   :root:not(.dark) .text-rose-400,
   :root:not(.dark) .text-rose-300 { color: #BE123C; }
   :root:not(.dark) .text-amber-400,
   :root:not(.dark) .text-amber-300 { color: #A16207; }
-  :root:not(.dark) .text-sky-400 { color: #0369A1; }
+  :root:not(.dark) .text-sky-400,
+  :root:not(.dark) .text-sky-700 { color: #1B3A57; }
   :root:not(.dark) .text-orange-400 { color: #C2410C; }
 
-  html.dark .text-emerald-400,
-  html.dark .text-emerald-300 { color: #5BC0BE; }
-  html.dark .text-indigo-400,
-  html.dark .text-indigo-300 { color: #5BC0BE; }
-  html.dark .text-rose-400,
-  html.dark .text-rose-300 { color: #FF879B; }
-  html.dark .text-amber-400,
-  html.dark .text-amber-300 { color: #FFD071; }
+  :root:not(.dark) body {
+    color: #1B3A57;
+    background-color: #F0F0F0;
+    background-image:
+      radial-gradient(55% 40% at 88% 0%, rgb(164 200 225 / 38%), transparent 70%),
+      radial-gradient(45% 35% at 10% 100%, rgb(74 110 141 / 12%), transparent 70%);
+  }
+
+  :root:not(.dark) .bg-primary {
+    background-color: #1B3A57;
+    border-color: #4A6E8D;
+    color: #F0F0F0;
+  }
+
+  :root:not(.dark) .bg-primary:hover {
+    background-color: #4A6E8D;
+    border-color: #1B3A57;
+  }
+
+  :root:not(.dark) .workspace-page-surface,
+  :root:not(.dark) .topbar,
+  :root:not(.dark) .workspace-rail {
+    background-color: rgb(255 255 255 / 92%);
+    border-color: #A4C8E1;
+  }
+
+  :root:not(.dark) .specular-card,
+  :root:not(.dark) .app-card,
+  :root:not(.dark) .settings-section-surface {
+    background-color: color-mix(in srgb, #A4C8E1 16%, #FFFFFF);
+    border-color: color-mix(in srgb, #4A6E8D 34%, #A4C8E1);
+  }
+
+  :root:not(.dark) .topbar__command,
+  :root:not(.dark) .cost-period-trigger {
+    background-color: #F0F0F0;
+    border-color: #A4C8E1;
+  }
+
+  :root:not(.dark) .workspace-rail__link.is-active {
+    color: #1B3A57;
+  }
+
+  :root:not(.dark) .workspace-rail__active-pill {
+    background-color: rgb(164 200 225 / 38%);
+    border-color: #4A6E8D;
+  }
+
+  :root:not(.dark) .cost-period-option.is-selected {
+    background: linear-gradient(135deg, #1B3A57, #4A6E8D);
+    border-color: #1B3A57;
+    color: #F0F0F0;
+  }
+
+  html.dark .text-emerald-400 { color: #34d399; }
+  html.dark .text-emerald-300 { color: #6ee7b7; }
+  html.dark .text-indigo-400 { color: #818cf8; }
+  html.dark .text-indigo-300 { color: #a5b4fc; }
+  html.dark .text-rose-400 { color: #fb7185; }
+  html.dark .text-rose-300 { color: #fda4af; }
+  html.dark .text-amber-400 { color: #fbbf24; }
+  html.dark .text-amber-300 { color: #fcd34d; }
   html.dark .text-sky-400,
-  html.dark .text-sky-700 { color: #5BC0BE; }
+  html.dark .text-sky-700 { color: #7dd3fc; }
   html.dark .text-orange-400,
-  html.dark .text-orange-700 { color: #FFD071; }
+  html.dark .text-orange-700 { color: #fb923c; }
+
+  html.dark ::selection {
+    background: rgba(99, 102, 241, 0.3);
+    color: #a5b4fc;
+  }
 
   html.dark .bg-primary {
-    background-color: #2E8A88;
-    border-color: #5BC0BE;
-    color: #FFFFFF;
+    background-color: #7c3aed;
+    border-color: rgba(139, 92, 246, 0.45);
+    color: #f8fafc;
   }
-  html.dark body {
-    color: #FFFFFF;
-    background-color: #0B132B;
-    background-image:
-      radial-gradient(55% 40% at 88% 0%, rgb(91 192 190 / 12%), transparent 70%),
-      radial-gradient(45% 35% at 10% 100%, rgb(58 80 107 / 24%), transparent 70%);
-  }
+
   html.dark .bg-primary:hover {
-    background-color: #3A9E9C;
+    background-color: #6d28d9;
+    border-color: rgba(167, 139, 250, 0.6);
+    color: #ffffff;
+  }
+
+  html.dark,
+  html.dark body {
+    color: #f8fafc;
+    background-color: #04060d;
+    background-image: none;
   }
 
   html.dark .workspace-page-surface,
   html.dark .topbar,
   html.dark .workspace-rail {
-    background-color: #1C2541;
-    border-color: #3A506B;
+    background-color: rgba(12, 17, 30, 0.75);
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   }
 
   html.dark .specular-card,
   html.dark .app-card,
   html.dark .settings-section-surface {
-    background-color: rgb(58 80 107 / 42%);
-    border-color: color-mix(in srgb, #5BC0BE 28%, #3A506B);
+    background-color: rgba(15, 22, 41, 0.92);
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
 
   html.dark .topbar__command,
   html.dark .cost-period-trigger {
-    background-color: #0B132B;
-    border-color: #3A506B;
+    background-color: rgba(15, 23, 42, 0.85);
+    border-color: rgba(255, 255, 255, 0.1);
   }
 
   html.dark .workspace-rail__link.is-active {
-    background-color: rgb(91 192 190 / 16%);
-    border-color: rgb(91 192 190 / 48%);
-    color: #FFFFFF;
+    color: #c4b5fd;
+  }
+
+  html.dark .workspace-rail__active-pill {
+    background-color: rgba(139, 92, 246, 0.18);
+    border-color: rgba(139, 92, 246, 0.4);
   }
 
   html.dark .cost-period-option.is-selected {
-    background: linear-gradient(135deg, #3A506B, #2E8A88);
-    border-color: #5BC0BE;
-    color: #FFFFFF;
+    background: linear-gradient(135deg, #6d28d9, #7c3aed);
+    border-color: rgba(167, 139, 250, 0.45);
+    color: #f8fafc;
   }
 }
 
