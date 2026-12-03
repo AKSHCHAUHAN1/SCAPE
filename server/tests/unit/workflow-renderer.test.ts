@@ -49,6 +49,21 @@ describe('WorkflowRenderer', () => {
       expect(yaml).toContain('E1A2B3C4D5E6F');
     });
 
+    it('renders python-api workflow YAML supporting root or nested backend requirements and python -m pytest', async () => {
+      const yaml = await renderWorkflowYaml('python-api', {
+        serviceName: 'psychospam-api',
+        awsRegion: 'us-east-2',
+        ecrRepository: 'psychospam-repo',
+        ecsCluster: 'psychospam-cluster',
+        ecsService: 'psychospam-service',
+        awsRoleArn: 'arn:aws:iam::123456789012:role/scape-deploy-role',
+      });
+
+      expect(yaml).toContain('Deploy — psychospam-api');
+      expect(yaml).toContain('backend/requirements.txt');
+      expect(yaml).toContain('python -m pytest');
+    });
+
     it('falls back to default template if file does not exist', async () => {
       const data = {
         serviceName: 'unknown-service',

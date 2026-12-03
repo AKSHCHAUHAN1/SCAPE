@@ -69,6 +69,16 @@ async function withRetry<T>(
 // GitHub Integrator
 // ---------------------------------------------------------------------------
 
+export interface GitHubWorkflowRunSummary {
+  id: string;
+  status: 'pending' | 'running' | 'succeeded' | 'failed';
+  commitSha: string | null;
+  branch: string;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+}
+
 export class GitHubIntegrator {
   private async requireOctokit(owner?: string): Promise<Octokit> {
     const octokit = await createAuthenticatedOctokit(owner);
@@ -138,6 +148,51 @@ export class GitHubIntegrator {
       }),
       'dispatchDeployment',
     );
+  }
+
+  /** List recent GitHub Actions runs for the service deployment workflow. */
+  async listWorkflowRuns(repoUrl: string, branch?: string): Promise<GitHubWorkflowRunSummary[]> {
+    const parsed = this.parseRepoUrl(repoUrl);
+    if (!parsed) return [];
+    const octokit = await createAuthenticatedOctokit(parsed.owner);
+    if (!octokit) return [];
+
+    try {
+      const { data } = await withRetry(
+        () => octokit.actions.listWorkflowRuns({
+          owner: parsed.owner,
+          repo: parsed.repo,
+          workflow_id: 'deploy.yml',
+          per_page: 20,
+          ...(branch ? { branch } : {}),
+        }),
+        'listWorkflowRuns',
+      );
+
+      return (data.workflow_runs || []).map((run) => {
+        let status: GitHubWorkflowRunSummary['status'] = 'pending';
+        if (run.status === 'in_progress') {
+          status = 'running';
+        } else if (run.status === 'completed') {
+          status = run.conclusion === 'success' ? 'succeeded' : 'failed';
+        }
+        const startedAt = run.run_started_at || (status !== 'pending' ? run.created_at : null);
+        const completedAt = status === 'succeeded' || status === 'failed' ? run.updated_at || null : null;
+        return {
+          id: String(run.id),
+          status,
+          commitSha: run.head_sha || null,
+          branch: run.head_branch || 'main',
+          createdAt: run.created_at,
+          startedAt,
+          completedAt,
+        };
+      });
+    } catch (err: any) {
+      const status = err?.status || err?.response?.status;
+      if (status === 404) return [];
+      throw err;
+    }
   }
 
   /** Parse an HTTPS GitHub owner/repository URL. */

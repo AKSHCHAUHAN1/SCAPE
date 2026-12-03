@@ -4,13 +4,16 @@ import { GitHubIntegrator } from '../../src/modules/cicd/github-client.js';
 
 const {
   mockGetRepository,
+  mockListWorkflowRuns,
   mockCreateAuthenticatedOctokit,
 } = vi.hoisted(() => {
   const mockGetRepository = vi.fn();
+  const mockListWorkflowRuns = vi.fn();
   const mockCreateAuthenticatedOctokit = vi.fn(() => Promise.resolve({
     repos: { get: mockGetRepository },
+    actions: { listWorkflowRuns: mockListWorkflowRuns },
   }));
-  return { mockGetRepository, mockCreateAuthenticatedOctokit };
+  return { mockGetRepository, mockListWorkflowRuns, mockCreateAuthenticatedOctokit };
 });
 
 vi.mock('../../src/modules/cicd/github-app-auth.js', () => ({
@@ -85,6 +88,57 @@ describe('CI/CD Integration - Unit Tests', () => {
         repositoryId: 2,
       });
       expect(mockCreateAuthenticatedOctokit).toHaveBeenCalledWith('myorg');
+    });
+
+    it('maps GitHub Actions workflow runs into deployment status summaries', async () => {
+      mockListWorkflowRuns.mockResolvedValueOnce({
+        data: {
+          workflow_runs: [
+            {
+              id: 101,
+              status: 'completed',
+              conclusion: 'success',
+              head_sha: 'sha-101',
+              head_branch: 'main',
+              created_at: '2026-12-03T13:00:00Z',
+              run_started_at: '2026-12-03T13:00:03Z',
+              updated_at: '2026-12-03T13:01:30Z',
+            },
+            {
+              id: 102,
+              status: 'in_progress',
+              conclusion: null,
+              head_sha: 'sha-102',
+              head_branch: 'main',
+              created_at: '2026-12-03T13:02:00Z',
+              run_started_at: '2026-12-03T13:02:04Z',
+              updated_at: '2026-12-03T13:02:15Z',
+            },
+          ],
+        },
+      });
+      const gh = new GitHubIntegrator();
+
+      await expect(gh.listWorkflowRuns('https://github.com/myorg/myservice')).resolves.toEqual([
+        {
+          id: '101',
+          status: 'succeeded',
+          commitSha: 'sha-101',
+          branch: 'main',
+          createdAt: '2026-12-03T13:00:00Z',
+          startedAt: '2026-12-03T13:00:03Z',
+          completedAt: '2026-12-03T13:01:30Z',
+        },
+        {
+          id: '102',
+          status: 'running',
+          commitSha: 'sha-102',
+          branch: 'main',
+          createdAt: '2026-12-03T13:02:00Z',
+          startedAt: '2026-12-03T13:02:04Z',
+          completedAt: null,
+        },
+      ]);
     });
   });
 });

@@ -115,4 +115,37 @@ describe('CicdIntegrator', () => {
     expect(result.errors).toContain('No repository URL available');
     expect(mockCommitWorkflowFile).not.toHaveBeenCalled();
   });
+
+  it('commits the workflow in development even when SCAPE_PUBLIC_URL is unset', async () => {
+    delete process.env.PUBLIC_URL;
+    delete process.env.SCAPE_PUBLIC_URL;
+
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: 'dep-dev-1' }] });
+    mockCommitWorkflowFile.mockResolvedValueOnce({
+      success: true,
+      sha: 'commit-dev-1',
+      message: 'Workflow successfully committed',
+    });
+
+    const result = await integrator.integrate({
+      serviceId: 'svc-dev',
+      serviceName: 'dev-service',
+      templateId: 'tpl-python',
+      templateType: 'python-api',
+      region: 'us-east-1',
+      repositoryUrl: 'https://github.com/test-org/dev-repo',
+      terraformOutputs: {
+        deploy_role_arn: { value: 'arn:aws:iam::123456789012:role/scape/services/deploy' },
+        ecr_repository_url: { value: '123456.dkr.ecr.us-east-1.amazonaws.com/dev-service' },
+        ecs_cluster_name: { value: 'dev-cluster' },
+        ecs_service_name: { value: 'dev-service' },
+      },
+    });
+
+    expect(result.webhookRegistered).toBe(false);
+    expect(result.workflowCommitted).toBe(true);
+    expect(result.workflowSha).toBe('commit-dev-1');
+    expect(mockRegisterWebhook).not.toHaveBeenCalled();
+    expect(mockCommitWorkflowFile).toHaveBeenCalledTimes(1);
+  });
 });

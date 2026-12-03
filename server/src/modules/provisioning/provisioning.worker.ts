@@ -348,7 +348,8 @@ export async function processProvisioningJob(job: Job<ProvisioningJobData>) {
           outputDirectory: outputDirectory ?? undefined,
           terraformOutputs: outputs,
         });
-        if (!integration.workflowCommitted || !integration.webhookRegistered) {
+        const webhookRequired = config.nodeEnv === 'production' || Boolean(process.env.SCAPE_PUBLIC_URL || process.env.PUBLIC_URL || config.publicUrl);
+        if (!integration.workflowCommitted || (webhookRequired && !integration.webhookRegistered)) {
           const reason = integration.errors.join('; ') || 'GitHub workflow or webhook setup failed';
           await executeRollback({
             jobId,

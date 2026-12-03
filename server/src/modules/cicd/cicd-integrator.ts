@@ -132,11 +132,13 @@ export class CicdIntegrator {
     }
 
     // ── 3. Register webhook before committing the push-triggered workflow ──
-    try {
-      const webhookUrl = this.getWebhookUrl();
-      const webhookSecret = config.github.webhookSecret;
+    const webhookUrl = this.getWebhookUrl();
+    const webhookSecret = config.github.webhookSecret;
+    const isProduction = config.nodeEnv === 'production';
+    const webhookRequired = isProduction || Boolean(webhookUrl);
 
-      if (webhookUrl && webhookSecret) {
+    if (webhookUrl && webhookSecret) {
+      try {
         const webhookResult = await this.github.registerWebhook({
           repoUrl: repositoryUrl,
           webhookUrl,
@@ -149,16 +151,21 @@ export class CicdIntegrator {
         if (!webhookResult.success) {
           result.errors.push(`Webhook registration failed: ${webhookResult.message}`);
         }
-      } else {
-        logger.info({ serviceId }, 'Webhook URL or secret not configured');
-        result.errors.push('Webhook URL or secret not configured');
+      } catch (err: any) {
+        logger.error({ err: err.message, serviceId }, 'Failed to register webhook');
+        result.errors.push(`Webhook registration exception: ${err.message}`);
       }
-    } catch (err: any) {
-      logger.error({ err: err.message, serviceId }, 'Failed to register webhook');
-      result.errors.push(`Webhook registration exception: ${err.message}`);
+    } else if (!isProduction && !webhookUrl) {
+      logger.info(
+        { serviceId },
+        'SCAPE_PUBLIC_URL is not configured in development; skipping webhook registration and relying on GitHub Actions run sync',
+      );
+    } else {
+      logger.info({ serviceId }, 'Webhook URL or secret not configured');
+      result.errors.push('Webhook URL or secret not configured');
     }
 
-    if (!result.webhookRegistered) {
+    if (webhookRequired && !result.webhookRegistered) {
       await query(`UPDATE deployments SET status = 'failed', completed_at = NOW() WHERE id = $1`, [result.deploymentRecordId]);
       return result;
     }

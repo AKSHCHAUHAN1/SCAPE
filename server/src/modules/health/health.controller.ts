@@ -3,6 +3,7 @@ import { pool, query } from '../../database/index.js';
 import { redisConnection } from '../../queue/index.js';
 import { logger } from '../../utils/logger.js';
 import { renderPrometheusMetrics } from '../../utils/metrics.js';
+import { syncPendingDeploymentsForUser } from '../deployments/deployments.service.js';
 
 const SERVER_START_TIME = Date.now();
 
@@ -98,9 +99,26 @@ export async function getMetrics(req: Request, res: Response, next?: NextFunctio
       redisConnection.ping(),
     ]);
 
+    let latestDeploymentRows = recentDeploymentsRes.rows;
+    if (latestDeploymentRows.some((d: any) => d.status === 'pending' || d.status === 'running')) {
+      const changed = await syncPendingDeploymentsForUser(ownerId).catch(() => false);
+      if (changed) {
+        const refreshedRes = await query(
+          `SELECT d.id, d.service_id, d.status, d.branch, d.commit_sha, d.started_at, d.completed_at, s.name AS service_name
+           FROM deployments d
+           JOIN services s ON s.id = d.service_id
+           WHERE s.owner_id = $1 AND s.status <> 'decommissioned'
+           ORDER BY d.created_at DESC
+           LIMIT 10`,
+          [ownerId],
+        );
+        latestDeploymentRows = refreshedRes.rows;
+      }
+    }
+
     const get = (result: { rows: Array<Record<string, unknown>> }, field = 'total') =>
       Number(result.rows[0][field]);
-    const recentDeployments = recentDeploymentsRes.rows.map((d: any) => ({
+    const recentDeployments = latestDeploymentRows.map((d: any) => ({
       id: d.id,
       serviceId: d.service_id,
       status: d.status,

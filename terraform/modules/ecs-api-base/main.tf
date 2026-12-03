@@ -13,7 +13,11 @@ data "aws_ssm_parameter" "ecs_ami" {
 }
 
 locals {
-  owner_id     = coalesce(var.owner_id, var.owner_team)
+  ec2_task_cpu    = tostring(max(128, floor(var.requested_vcpu * 1024)))
+  # Leave ~25% RAM headroom on EC2 container instances for OS/Docker/ECS agent overhead
+  # so a task sized to the selected EC2 instance (e.g. 1 GiB on t3.micro) can be placed.
+  ec2_task_memory = tostring(max(256, floor(var.requested_memory_gib * 768)))
+  owner_id        = coalesce(var.owner_id, var.owner_team)
   service_slug = "${trim(substr(replace(lower(var.service_name), "/[^a-z0-9-]/", "-"), 0, 14), "-")}-${substr(replace(var.service_id, "-", ""), 0, 8)}"
   github_oidc_subject = var.github_owner_id == null || var.github_repository_id == null ? "repo:${var.github_repository}:ref:refs/heads/main" : format(
     "repo:%s@%s/%s@%s:ref:refs/heads/main",
@@ -206,8 +210,8 @@ resource "aws_ecs_task_definition" "app" {
   family                   = "${local.service_slug}-task"
   network_mode             = var.compute_mode == "ec2" ? "bridge" : "awsvpc"
   requires_compatibilities = [var.compute_mode == "ec2" ? "EC2" : "FARGATE"]
-  cpu                      = tostring(var.requested_vcpu * 1024)
-  memory                   = tostring(var.requested_memory_gib * 1024)
+  cpu                      = var.compute_mode == "ec2" ? local.ec2_task_cpu : tostring(var.requested_vcpu * 1024)
+  memory                   = var.compute_mode == "ec2" ? local.ec2_task_memory : tostring(var.requested_memory_gib * 1024)
   execution_role_arn       = aws_iam_role.ecs_execution.arn
   task_role_arn            = aws_iam_role.ecs_task.arn
 
@@ -345,7 +349,7 @@ resource "aws_autoscaling_group" "ecs" {
     value               = var.environment
     propagate_at_launch = true
   }
-  depends_on = [aws_ecs_cluster.main]
+  depends_on = [aws_ecs_cluster.main, aws_internet_gateway.main]
 }
 
 resource "aws_lb" "main" {
@@ -354,15 +358,17 @@ resource "aws_lb" "main" {
   load_balancer_type = "application"
   security_groups    = [aws_security_group.alb.id]
   subnets            = aws_subnet.public[*].id
+  depends_on         = [aws_internet_gateway.main]
   tags               = local.tags
 }
 
 resource "aws_lb_target_group" "app" {
-  name        = "${local.service_slug}-tg"
-  port        = var.container_port
-  protocol    = "HTTP"
-  target_type = var.compute_mode == "ec2" ? "instance" : "ip"
-  vpc_id      = aws_vpc.main.id
+  name                 = "${local.service_slug}-tg"
+  port                 = var.container_port
+  protocol             = "HTTP"
+  target_type          = var.compute_mode == "ec2" ? "instance" : "ip"
+  vpc_id               = aws_vpc.main.id
+  deregistration_delay = 15
   health_check {
     enabled             = true
     path                = var.health_check_path
@@ -433,6 +439,7 @@ resource "aws_ecs_service" "app" {
   task_definition = aws_ecs_task_definition.app.arn
   launch_type     = var.compute_mode == "ec2" ? "EC2" : "FARGATE"
   desired_count   = 0
+  force_delete    = true
 
   deployment_minimum_healthy_percent = 0
   deployment_maximum_percent         = 100

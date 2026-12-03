@@ -239,15 +239,30 @@ export class TerraformRunner {
   ): Promise<{ logs: string }> {
     await ensurePluginCacheDir();
 
-    const backendArgs = getBackendConfigArgs(serviceId);
-    const result = await this.exec(
-      'init',
-      ['-input=false', '-no-color', '-reconfigure', ...backendArgs],
-      env,
-      INIT_TIMEOUT_MS,
-    );
+    // Remove stale local backend state so bucket/region updates always take effect cleanly
+    await fs.unlink(path.join(this.moduleDir, '.terraform', 'terraform.tfstate')).catch(() => undefined);
 
-    return { logs: result.combined };
+    const backendArgs = getBackendConfigArgs(serviceId);
+    try {
+      const result = await this.exec(
+        'init',
+        ['-input=false', '-no-color', '-reconfigure', ...backendArgs],
+        env,
+        INIT_TIMEOUT_MS,
+      );
+
+      return { logs: result.combined };
+    } catch (err: any) {
+      const logs = String(err?.logs || err?.message || '');
+      const redirectMatch = logs.match(/requested bucket from "([a-z0-9-]+)", actual location "([a-z0-9-]+)"/i);
+      const bucketMatch = backendArgs.find((arg) => arg.startsWith('-backend-config=bucket='))?.split('=')[1];
+      if (redirectMatch && bucketMatch === 'scape-tf-state') {
+        const hint = `TF_STATE_BUCKET is set to the generic placeholder "scape-tf-state" (owned in ${redirectMatch[2]}). Update TF_STATE_BUCKET in server/.env to your bootstrapped S3 bucket name.`;
+        err.logs = `${logs}\n${hint}`;
+        err.message = hint;
+      }
+      throw err;
+    }
   }
 
   /**

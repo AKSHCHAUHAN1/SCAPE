@@ -1,4 +1,72 @@
 import { generateKeyPairSync } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const PLACEHOLDER_STATE_BUCKET = 'scape-tf-state';
+
+interface BootstrapStateDefaults {
+  bucket?: string;
+  lockTable?: string;
+  region?: string;
+}
+
+function resolveBootstrapStateDefaults(): BootstrapStateDefaults {
+  const isTestEnv = (process.env.NODE_ENV || 'development') === 'test' || Boolean(process.env.VITEST);
+  if (isTestEnv) return {};
+
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const candidateRoots = [
+    process.cwd(),
+    path.resolve(process.cwd(), '..'),
+    path.resolve(currentDir, '../../..'),
+    path.resolve(currentDir, '../../../..'),
+  ];
+
+  const resolved: BootstrapStateDefaults = {};
+  for (const root of candidateRoots) {
+    const tfvarsPath = path.join(root, 'terraform', 'bootstrap', 'terraform.tfvars');
+    if (fs.existsSync(tfvarsPath)) {
+      try {
+        const tfvars = fs.readFileSync(tfvarsPath, 'utf-8');
+        const bucketMatch = tfvars.match(/^\s*state_bucket_name\s*=\s*"([^"]+)"/m);
+        const regionMatch = tfvars.match(/^\s*aws_region\s*=\s*"([^"]+)"/m);
+        const lockMatch = tfvars.match(/^\s*state_lock_table_name\s*=\s*"([^"]+)"/m);
+        if (bucketMatch?.[1]) resolved.bucket = bucketMatch[1].trim();
+        if (regionMatch?.[1]) resolved.region = regionMatch[1].trim();
+        if (lockMatch?.[1]) resolved.lockTable = lockMatch[1].trim();
+      } catch {
+        // Ignore unreadable bootstrap tfvars
+      }
+    }
+
+    const foundationStatePath = path.join(root, 'terraform', 'foundation', '.terraform', 'terraform.tfstate');
+    if (fs.existsSync(foundationStatePath)) {
+      try {
+        const raw = JSON.parse(fs.readFileSync(foundationStatePath, 'utf-8')) as {
+          backend?: { config?: { bucket?: string; region?: string; dynamodb_table?: string } };
+        };
+        const cfg = raw.backend?.config;
+        if (!resolved.bucket && cfg?.bucket) resolved.bucket = cfg.bucket.trim();
+        if (!resolved.region && cfg?.region) resolved.region = cfg.region.trim();
+        if (!resolved.lockTable && cfg?.dynamodb_table) resolved.lockTable = cfg.dynamodb_table.trim();
+      } catch {
+        // Ignore unreadable foundation state
+      }
+    }
+
+    if (resolved.bucket) break;
+  }
+
+  return resolved;
+}
+
+const bootstrapState = resolveBootstrapStateDefaults();
+const configuredStateBucket = process.env.TF_STATE_BUCKET?.trim();
+const resolvedStateBucket =
+  configuredStateBucket && (configuredStateBucket !== PLACEHOLDER_STATE_BUCKET || !bootstrapState.bucket)
+    ? configuredStateBucket
+    : (bootstrapState.bucket || PLACEHOLDER_STATE_BUCKET);
 
 /**
  * Centralised application configuration.
@@ -51,15 +119,15 @@ export const config = {
   },
 
   aws: {
-    region: process.env.AWS_REGION || 'ap-south-1',
+    region: process.env.AWS_REGION || bootstrapState.region || 'ap-south-1',
     accountId: process.env.AWS_ACCOUNT_ID || '',
     provisioningRoleArn: process.env.AWS_PROVISIONING_ROLE_ARN || '',
     costExplorerRoleArn: process.env.AWS_COST_EXPLORER_ROLE_ARN || '',
   },
 
   terraform: {
-    stateBucket: process.env.TF_STATE_BUCKET || 'scape-tf-state',
-    lockTable: process.env.TF_LOCK_TABLE || 'scape-tf-locks',
+    stateBucket: resolvedStateBucket,
+    lockTable: process.env.TF_LOCK_TABLE || bootstrapState.lockTable || 'scape-tf-locks',
     applyTimeoutMs: parseInt(process.env.TF_APPLY_TIMEOUT_MS || '600000', 10),   // 10 min
     destroyTimeoutMs: parseInt(process.env.TF_DESTROY_TIMEOUT_MS || '900000', 10), // 15 min
   },
