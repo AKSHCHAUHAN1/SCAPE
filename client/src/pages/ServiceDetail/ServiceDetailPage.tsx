@@ -17,6 +17,7 @@ import {
 } from '../../hooks/useServiceDetail.js';
 import { useDeleteService } from '../../hooks/useServices.js';
 import { getApiErrorMessage } from '../../utils/index.js';
+import { formatEnvironmentSummary, getEnvironmentProfile } from '../../utils/environmentProfiles.js';
 import { getTemplateMeta } from '../../utils/templateMeta.js';
 
 type ServiceTab = 'overview' | 'deployments' | 'jobs' | 'activity' | 'config';
@@ -101,6 +102,7 @@ export const ServiceDetailPage: React.FC = () => {
   );
 
   const meta = getTemplateMeta(service.templateType, service.templateName);
+  const envProfile = getEnvironmentProfile(service.environment);
   const healthLabel = healthLoading ? 'Checking endpoint' : health?.status === 'healthy' ? 'Healthy' : health?.status === 'unhealthy' ? 'Endpoint unavailable' : 'Health unknown';
   const decommissioning = service.status === 'decommissioning' || service.status === 'decommissioned';
   const decommissionAllowed = confirmationName.trim() === service.name && !deleteService.isPending;
@@ -108,12 +110,13 @@ export const ServiceDetailPage: React.FC = () => {
     { label: 'Service ID', value: service.id },
     { label: 'Account ID', value: service.ownerId },
     { label: 'AWS region', value: service.region },
+    { label: 'Environment', value: `${envProfile.label} · ${formatEnvironmentSummary(envProfile.environment, meta.isApi, service.includeDatabase)}` },
     { label: 'Managed by', value: 'SCAPE' },
     { label: 'Template', value: `${meta.type} · ${meta.runtimeLabel}` },
     ...(meta.isApi
       ? [
           { label: 'Container port', value: `:${service.containerPort ?? 3000} · ${service.healthCheckPath ?? '/health'}` },
-          { label: 'Database', value: service.includeDatabase ? 'RDS PostgreSQL · db.t3.micro' : 'Stateless · no database' },
+          { label: 'Database', value: service.includeDatabase ? `RDS PostgreSQL · ${envProfile.rdsInstanceClass} (${envProfile.rdsBackupRetentionDays}d backup)` : 'Stateless · no database' },
         ]
       : [{ label: 'Build output', value: `${service.buildCommand || 'npm run build'} → ${service.outputDirectory || 'dist'}/` }]),
   ];
@@ -203,7 +206,7 @@ export const ServiceDetailPage: React.FC = () => {
             <section className="grid gap-x-8 gap-y-5 border-b border-border pb-6 sm:grid-cols-2 xl:grid-cols-4" aria-label="Service overview">
               <Spec label="Service state"><StatusBadge status={service.status} size="sm" /></Spec>
               <Spec label="Template"><strong>{service.templateName || service.templateId}</strong><small>{meta.runtimeLabel}</small></Spec>
-              <Spec label="Environment"><strong className="capitalize">{service.environment}</strong><small>Deployment environment</small></Spec>
+              <Spec label="Environment"><strong className="capitalize">{service.environment}</strong><small className="font-mono">{formatEnvironmentSummary(envProfile.environment, meta.isApi, service.includeDatabase)}</small></Spec>
               <Spec label="AWS region"><strong className="font-mono">{service.region}</strong><small>Region selected for this service</small></Spec>
               {meta.isApi ? <Spec label="Compute"><strong>{service.computeMode === 'ec2' ? `EC2 · ${service.ec2InstanceType ?? 'custom'}` : 'AWS Fargate'}</strong><small className="font-mono">{service.requestedVcpu ?? '—'} vCPU · {service.requestedMemoryGiB ?? '—'} GiB · {service.includeDatabase ? 'RDS' : 'stateless'}</small></Spec> : <Spec label="Hosting"><strong>S3 + CloudFront</strong><small className="font-mono">{service.buildCommand || 'npm run build'} → {service.outputDirectory || 'dist'}/</small></Spec>}
               <Spec label="Health"><strong>{healthLabel}</strong><small className="font-mono tabular-nums">{health?.statusCode ? `HTTP ${health.statusCode}` : 'No response code'}{health?.latencyMs != null ? ` · ${health.latencyMs} ms` : ''}</small></Spec>

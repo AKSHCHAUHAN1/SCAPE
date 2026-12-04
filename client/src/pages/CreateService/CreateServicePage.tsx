@@ -11,6 +11,7 @@ import { useCreateService, useValidateGitHubRepository } from '../../hooks/useSe
 import { useRetryProvisioningJob, useServiceJobs } from '../../hooks/useServiceDetail.js';
 import { useUserProfile } from '../../hooks/useSettings.js';
 import { getApiErrorMessage } from '../../utils/index.js';
+import { formatEnvironmentSummary, getEnvironmentProfile } from '../../utils/environmentProfiles.js';
 import type { JobStatus, ServiceTemplate } from '../../types/index.js';
 import {
   AWS_REGIONS,
@@ -657,6 +658,9 @@ export const CreateServicePage: React.FC = () => {
                               { value: 'production', label: 'Production' },
                             ]}
                           />
+                          <p className="mt-1.5 font-mono text-[10px] leading-relaxed text-text-muted">
+                            {getEnvironmentProfile(environment).tagline}: {formatEnvironmentSummary(environment, selectedMeta.isApi, includeDatabase)}
+                          </p>
                         </div>
                       </div>
 

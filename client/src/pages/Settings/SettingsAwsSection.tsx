@@ -19,6 +19,7 @@ import {
   POPULAR_AWS_REGIONS,
   type Ec2Category,
 } from '../../utils/serviceAdvisor.js';
+import { formatEnvironmentSummary, getEnvironmentProfile } from '../../utils/environmentProfiles.js';
 
 interface SettingsAwsSectionProps {
   profile: User | null;
@@ -192,6 +193,9 @@ export const SettingsAwsSection: React.FC<SettingsAwsSectionProps> = ({ profile 
               </button>
             ))}
           </div>
+          <p className="mt-2 font-mono text-[11px] text-text-muted">
+            {getEnvironmentProfile(defaultEnvironment).tagline}: {formatEnvironmentSummary(defaultEnvironment, true, true)}
+          </p>
         </div>
 
         {/* Default EC2 Instance */}

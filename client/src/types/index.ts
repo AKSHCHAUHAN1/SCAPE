@@ -275,6 +275,7 @@ export interface ServiceCostResponse {
 export interface ServiceCostEstimateInput {
   templateId: string;
   region: string;
+  environment?: 'development' | 'staging' | 'production';
   computeMode: 'fargate' | 'ec2';
   ec2InstanceType?: string;
   requestedVcpu: number;

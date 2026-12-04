@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useServiceCostEstimate } from '../../hooks/useCosts.js';
 import type { ServiceTemplate } from '../../types/index.js';
+import { getEnvironmentProfile } from '../../utils/environmentProfiles.js';
 import type { TechTemplateMeta } from '../../utils/templateMeta.js';
 import { SCAPE_EASE } from '../../components/ui/MotionPrimitives.js';
 import { AnimatedNumber } from '../../components/ui/MotionPrimitives.js';
@@ -53,11 +54,13 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
   isValidRegion,
 }) => {
   const shouldReduce = useReducedMotion();
+  const envProfile = getEnvironmentProfile(environment);
 
   const estimateInput = useMemo(
     () => ({
       templateId: template?.id ?? '',
       region: region || 'ap-south-1',
+      environment,
       computeMode: meta.isApi ? computeMode : ('fargate' as const),
       ec2InstanceType: meta.isApi && computeMode === 'ec2' ? ec2InstanceType : undefined,
       requestedVcpu,
@@ -68,6 +71,7 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
     [
       template?.id,
       region,
+      environment,
       meta.isApi,
       computeMode,
       ec2InstanceType,
@@ -114,11 +118,11 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
               ? 0.0416
               : 0.0832;
     const albHourly = 0.0225;
-    const rdsHourly = includeDatabase ? 0.017 : 0;
+    const rdsHourly = includeDatabase ? envProfile.rdsHourlyReferenceUsd : 0;
     const breakdown = [
       { label: computeMode === 'fargate' ? 'ECS Fargate compute' : `EC2 · ${ec2InstanceType}`, hourlyUsd: computeHourly },
       { label: 'Application Load Balancer', hourlyUsd: albHourly },
-      ...(includeDatabase ? [{ label: 'RDS PostgreSQL', hourlyUsd: rdsHourly }] : []),
+      ...(includeDatabase ? [{ label: `RDS PostgreSQL (${envProfile.rdsInstanceClass})`, hourlyUsd: rdsHourly }] : []),
     ];
     const hourly = breakdown.reduce((total, line) => total + line.hourlyUsd, 0);
 
@@ -128,7 +132,7 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
       source: 'Reference baseline' as const,
       breakdown,
     };
-  }, [liveEstimate, meta.isApi, computeMode, requestedVcpu, requestedMemoryGiB, ec2InstanceType, includeDatabase]);
+  }, [liveEstimate, meta.isApi, computeMode, requestedVcpu, requestedMemoryGiB, ec2InstanceType, includeDatabase, envProfile]);
 
   const pulseTransition = shouldReduce
     ? undefined
@@ -219,7 +223,7 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
                   <div>
                     <p className="text-xs font-semibold text-text">Application Load Balancer</p>
                     <p className="font-mono text-[10px] text-text-muted">
-                      HTTPS → :{containerPort} · {healthCheckPath || '/health'}
+                      HTTPS → :{containerPort} · {healthCheckPath || '/health'} · {envProfile.albDeregistrationDelaySeconds}s drain
                     </p>
                   </div>
                 </div>
@@ -264,6 +268,7 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
                         {computeMode === 'fargate'
                           ? `${requestedVcpu} vCPU · ${requestedMemoryGiB} GiB RAM`
                           : `${ec2InstanceType || 't3.small'} · ${requestedVcpu} vCPU / ${requestedMemoryGiB} GiB`}
+                        {' · '}{envProfile.logRetentionDays}d logs · {envProfile.circuitBreakerRollback ? 'rollback on' : 'rollback off'}
                       </p>
                     </div>
                   </div>
@@ -308,7 +313,7 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
                     </p>
                     <p className="font-mono text-[10px] text-text-muted">
                       {includeDatabase
-                        ? 'db.t3.micro · Secrets Manager'
+                        ? `${envProfile.rdsInstanceClass} · ${envProfile.rdsBackupRetentionDays}d backup · Secrets Manager`
                         : 'Enable RDS in Configuration if needed'}
                     </p>
                   </div>
@@ -327,7 +332,7 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
                   <div>
                     <p className="text-xs font-bold text-text">Private S3 Bucket</p>
                     <p className="font-mono text-[10px] text-text-secondary">
-                      Origin synced from {outputDirectory || 'dist'}/
+                      Origin synced from {outputDirectory || 'dist'}/ · versioning {envProfile.s3Versioning ? 'on' : 'suspended'}
                     </p>
                   </div>
                 </div>
@@ -354,7 +359,9 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
                   </span>
                   <div>
                     <p className="text-xs font-semibold text-text">CloudFront Global CDN</p>
-                    <p className="font-mono text-[10px] text-text-muted">HTTPS edge caching + OAC</p>
+                    <p className="font-mono text-[10px] text-text-muted">
+                      HTTPS edge caching · {envProfile.cloudfrontDefaultTtlSeconds}s default TTL + OAC
+                    </p>
                   </div>
                 </div>
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
