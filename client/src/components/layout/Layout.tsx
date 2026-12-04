@@ -65,7 +65,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, requireAuth = true }) 
         awaitingGoKey = false;
         window.clearTimeout(goTimeoutId);
         const destinations: Record<string, string> = {
-          d: '/dashboard', s: '/services', n: '/services/new', c: '/costs', h: '/history', ',': '/settings',
+          d: '/dashboard', s: '/services', n: '/services/new', r: '/setup', c: '/costs', h: '/history', ',': '/settings',
         };
         const destination = destinations[key];
         if (destination) {

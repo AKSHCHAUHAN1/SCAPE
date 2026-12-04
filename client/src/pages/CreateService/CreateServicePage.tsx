@@ -21,11 +21,9 @@ import {
   getRecommendedTemplateType,
   isSupportedEc2InstanceType,
   POPULAR_AWS_REGIONS,
-  recommendEc2InstanceType,
   type ApiRuntime,
   type Ec2Category,
   type ServiceUseCase,
-  type WorkloadProfile,
 } from '../../utils/serviceAdvisor.js';
 import { getTemplateMeta, type TechTemplateMeta, type TechTemplateType } from '../../utils/templateMeta.js';
 import {
@@ -108,7 +106,7 @@ const TiltTemplateCard: React.FC<TiltTemplateCardProps> = ({ tpl, meta, isSelect
       aria-pressed={isSelected}
       aria-label={`${tpl.name}${isSelected ? ', selected' : ''}`}
       style={{ transition: 'transform 320ms cubic-bezier(0.33, 0.08, 0.2, 1), border-color 320ms cubic-bezier(0.33, 0.08, 0.2, 1), background-color 320ms cubic-bezier(0.33, 0.08, 0.2, 1)' }}
-      className={`specular-card relative flex min-h-[235px] w-full flex-col justify-between overflow-hidden border p-5 text-left ${
+      className={`specular-card relative flex min-h-[176px] w-full flex-col justify-between overflow-hidden border p-4 text-left ${
         isSelected
           ? 'border-primary bg-primary-light/30'
           : 'border-border bg-surface hover:border-primary/35'
@@ -116,21 +114,21 @@ const TiltTemplateCard: React.FC<TiltTemplateCardProps> = ({ tpl, meta, isSelect
     >
       <div className="pointer-events-none absolute -right-4 -top-7 font-mono text-7xl font-semibold tracking-[-.1em] text-text/[.035]">{meta.type === 'static-frontend' ? '01' : meta.type === 'nodejs-api' ? '02' : meta.type === 'python-api' ? '03' : '04'}</div>
       <div className="relative">
-        <div className="mb-5 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between">
           <span className={`inline-flex items-center gap-2 font-mono text-[9px] font-semibold uppercase tracking-[.14em] ${isSelected ? 'text-primary-ink' : 'text-text-muted'}`}>
             {renderTemplateIcon(meta.type)} {meta.badgeText}
           </span>
           <span className={`grid h-5 w-5 place-items-center rounded-full border ${isSelected ? 'border-primary bg-primary text-white' : 'border-border text-transparent'}`}><Check className="h-3 w-3" /></span>
         </div>
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="font-display text-lg font-semibold tracking-tight text-text">{tpl.name}</h3>
+          <h3 className="font-display text-base font-semibold tracking-tight text-text">{tpl.name}</h3>
           <span className="font-mono text-[8px] uppercase tracking-wider text-text-muted">{tpl.cloudProvider}</span>
         </div>
-        <p className="mt-2 min-h-10 text-xs leading-5 text-text-secondary">{tpl.description}</p>
+        <p className="mt-1.5 text-xs leading-4 text-text-secondary">{tpl.description}</p>
       </div>
-      <div className="relative mt-4 border-t border-border/80 pt-3">
-        <p className="font-mono text-[9px] leading-5 text-text-muted">{meta.pipelineSummary}</p>
-        <div className="mt-2 flex flex-wrap gap-1.5">
+      <div className="relative mt-3 border-t border-border/80 pt-2.5">
+        <p className="font-mono text-[9px] leading-4 text-text-muted">{meta.pipelineSummary}</p>
+        <div className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1">
           {tpl.resourceTypes.map((resource) => <span key={resource} className="font-mono text-[9px] text-text-secondary">{resource}</span>)}
         </div>
       </div>
@@ -156,7 +154,6 @@ export const CreateServicePage: React.FC = () => {
   const [ec2InstanceType, setEc2InstanceType] = useState('t3.small');
   const [requestedVcpu, setRequestedVcpu] = useState(0.5);
   const [requestedMemoryGiB, setRequestedMemoryGiB] = useState(1);
-  const [workloadProfile, setWorkloadProfile] = useState<WorkloadProfile>('bursty');
   const [includeDatabase, setIncludeDatabase] = useState(true);
   const [containerPort, setContainerPort] = useState(3000);
   const [healthCheckPath, setHealthCheckPath] = useState('/health');
@@ -194,11 +191,11 @@ export const CreateServicePage: React.FC = () => {
   const selectedMeta = getTemplateMeta(selectedTemplate?.templateType, selectedTemplate?.name);
   const recommendationType = getRecommendedTemplateType(serviceUseCase, apiRuntime);
   const recommendedTemplate = templates.find((template) => template.templateType === recommendationType);
-  const recommendedInstance = recommendEc2InstanceType(
-    requestedVcpu,
-    requestedMemoryGiB,
-    workloadProfile,
+  const selectedEc2Option = EC2_INSTANCE_OPTIONS.find(
+    (opt) => opt.type === ec2InstanceType.trim().toLowerCase(),
   );
+  const effectiveVcpu = computeMode === 'ec2' && selectedEc2Option ? selectedEc2Option.vcpu : requestedVcpu;
+  const effectiveMemoryGiB = computeMode === 'ec2' && selectedEc2Option ? selectedEc2Option.memoryGiB : requestedMemoryGiB;
 
   const selectTemplateWithDefaults = (templateId: string) => {
     setSelectedTemplateId(templateId);
@@ -314,9 +311,9 @@ export const CreateServicePage: React.FC = () => {
         environment,
         computeMode: selectedMeta.isApi ? computeMode : 'fargate',
         ...(computeMode === 'ec2' && selectedMeta.isApi ? { ec2InstanceType } : {}),
-        requestedVcpu,
-        requestedMemoryGiB,
-        workloadProfile,
+        requestedVcpu: effectiveVcpu,
+        requestedMemoryGiB: effectiveMemoryGiB,
+        workloadProfile: 'bursty',
         ...(selectedMeta.isApi
           ? {
               includeDatabase,
@@ -349,27 +346,35 @@ export const CreateServicePage: React.FC = () => {
 
   return (
     <Layout>
-      <main className="mx-auto max-w-[1440px] space-y-7 pb-14">
-        <header className="flex flex-col justify-between gap-5 border-b border-border pb-6 sm:flex-row sm:items-end">
+      <main className="mx-auto max-w-[1440px] space-y-5 pb-10">
+        <header className="flex flex-col justify-between gap-3 border-b border-border pb-4 sm:flex-row sm:items-end">
           <div>
-            <p className="page-eyebrow mb-2">Self-service cloud studio · 04 steps</p>
-            <RevealHeading className="font-display text-3xl font-semibold tracking-[-.055em] text-text sm:text-4xl">
+            <p className="page-eyebrow mb-1.5">Self-service cloud studio · 04 steps</p>
+            <RevealHeading className="font-display text-2xl font-semibold tracking-[-.05em] text-text sm:text-3xl">
               Create New Cloud Service
             </RevealHeading>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-text-secondary">
+            <p className="mt-1.5 max-w-3xl text-xs leading-5 text-text-secondary sm:text-sm">
               Shape the architecture, set your own region and capacity, and inspect the live topology before sending anything to AWS.
             </p>
           </div>
           {currentStep < 5 && (
-            <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-text-muted">
-              <span className="h-1.5 w-1.5 rounded-full bg-secondary" />
-              <span>Preview is local until you provision</span>
+            <div className="flex flex-wrap items-center gap-4">
+              <Link
+                to="/setup"
+                className="font-mono text-[10px] font-semibold uppercase tracking-wider text-primary hover:underline"
+              >
+                Repo setup guide →
+              </Link>
+              <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-text-muted">
+                <span className="h-1.5 w-1.5 rounded-full bg-secondary" />
+                <span>Preview is local until you provision</span>
+              </div>
             </div>
           )}
         </header>
 
         {currentStep < 5 && (
-          <nav aria-label="Provisioning steps" className="space-y-3">
+          <nav aria-label="Provisioning steps" className="space-y-2.5">
             <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-[.16em] text-text-muted">
               <span>{currentStep === 1 ? 'Choose a pattern' : currentStep === 2 ? 'Configure your stack' : currentStep === 3 ? 'Connect source code' : 'Review before provisioning'}</span>
               <span className="tabular-nums text-primary-ink">0{currentStep} <span className="text-text-muted">/ 04</span></span>
@@ -385,8 +390,8 @@ export const CreateServicePage: React.FC = () => {
                 { num: 4, title: 'Review' },
               ].map((step) => (
                 <div key={step.num} className="flex min-w-0 items-center gap-2">
-                  <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border font-mono text-[9px] font-semibold ${currentStep > step.num ? 'border-secondary bg-secondary text-white' : currentStep === step.num ? 'border-primary bg-primary text-white' : 'border-border bg-bg-secondary text-text-muted'}`}>
-                    {currentStep > step.num ? <Check className="h-3.5 w-3.5" /> : `0${step.num}`}
+                  <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border font-mono text-[9px] font-semibold ${currentStep > step.num ? 'border-secondary bg-secondary text-white' : currentStep === step.num ? 'border-primary bg-primary text-white' : 'border-border bg-bg-secondary text-text-muted'}`}>
+                    {currentStep > step.num ? <Check className="h-3 w-3" /> : `0${step.num}`}
                   </span>
                   <span className={`hidden truncate text-[11px] font-semibold sm:block ${currentStep === step.num ? 'text-text' : 'text-text-muted'}`}>{step.title}</span>
                 </div>
@@ -402,7 +407,7 @@ export const CreateServicePage: React.FC = () => {
         )}
 
         {currentStep < 5 ? (
-          <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-12 xl:gap-9">
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 xl:gap-8">
             <section className="min-w-0 lg:col-span-7" aria-label="Guided service configuration">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
@@ -411,7 +416,7 @@ export const CreateServicePage: React.FC = () => {
                   animate={{ opacity: 1, y: 0 }}
                   exit={shouldReduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
                   transition={{ duration: shouldReduce ? 0 : .24, ease: SCAPE_EASE }}
-                  className="space-y-6"
+                  className="space-y-5"
                 >
                   {currentStep === 1 && (
                     <>
@@ -439,60 +444,164 @@ export const CreateServicePage: React.FC = () => {
                         <div className="border-y border-border py-8 text-sm text-text-secondary" role="status">No service templates are available. Check the server template configuration.</div>
                       )}
 
-                      <section className="border-y border-border py-4" aria-label="Template advisor">
+                      <section className="rounded-2xl border border-border bg-bg-secondary/45 p-4 sm:p-5" aria-label="Template advisor">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
-                            <p className="text-sm font-semibold text-text">Not sure which pattern fits?</p>
-                            <p className="mt-1 text-xs text-text-secondary">Answer a couple of questions to get an editable starting point.</p>
+                            <p className="text-sm font-semibold text-text">Not sure which template fits?</p>
+                            <p className="mt-0.5 text-xs text-text-secondary">Pick what you are deploying and SCAPE will select the matching stack.</p>
                           </div>
-                          <button type="button" onClick={() => setAdvisorEnabled((enabled) => !enabled)} aria-expanded={advisorEnabled} className="rounded-full border border-border px-4 py-2 text-xs font-semibold text-primary hover:bg-primary-light">{advisorEnabled ? 'Close advisor' : 'Help me choose'}</button>
+                          <button
+                            type="button"
+                            onClick={() => setAdvisorEnabled((enabled) => !enabled)}
+                            aria-expanded={advisorEnabled}
+                            className="rounded-full border border-border bg-surface px-4 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary/40 hover:bg-primary-light/40"
+                          >
+                            {advisorEnabled ? 'Hide helper' : 'Help me choose'}
+                          </button>
                         </div>
-                        <AnimatePresence initial={false}>
-                          {advisorEnabled && (
-                            <motion.div initial={shouldReduce ? false : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: shouldReduce ? 0 : .2 }} className="overflow-hidden">
-                              <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
-                                <div>
-                                  <label htmlFor="advisor-use-case" className="mb-1.5 block text-xs font-semibold text-text">What are you building?</label>
-                                  <SelectMenu
-                                    id="advisor-use-case"
-                                    ariaLabel="What are you building?"
-                                    value={serviceUseCase}
-                                    onChange={(val) => setServiceUseCase(val as ServiceUseCase)}
-                                    options={[
-                                      { value: 'unsure', label: 'I am not sure yet' },
-                                      { value: 'website', label: 'A website or frontend' },
-                                      { value: 'api', label: 'An API or backend' },
-                                      { value: 'container', label: 'An existing Docker app' },
-                                    ]}
-                                  />
-                                </div>
-                                {serviceUseCase === 'api' && (
-                                  <div>
-                                    <label htmlFor="advisor-runtime" className="mb-1.5 block text-xs font-semibold text-text">Preferred API runtime</label>
-                                    <SelectMenu
-                                      id="advisor-runtime"
-                                      ariaLabel="Preferred API runtime"
-                                      value={apiRuntime}
-                                      onChange={(val) => setApiRuntime(val as ApiRuntime)}
-                                      options={[
-                                        { value: 'undecided', label: 'Recommend a starter' },
-                                        { value: 'nodejs', label: 'Node.js' },
-                                        { value: 'python', label: 'Python / FastAPI' },
-                                      ]}
-                                    />
-                                  </div>
-                                )}
-                                <div className="flex flex-col justify-between gap-3 border-l-2 border-primary pl-4 sm:col-span-2 sm:flex-row sm:items-center">
-                                  <div><p className="text-sm font-semibold text-text">{recommendedTemplate ? `Recommended: ${recommendedTemplate.name}` : 'Recommendation unavailable'}</p><p className="mt-1 text-xs leading-5 text-text-secondary">{serviceUseCase === 'website' ? 'A frontend without server logic fits private S3 hosting behind CloudFront.' : serviceUseCase === 'container' ? 'A Dockerized service keeps its existing runtime and build.' : serviceUseCase === 'api' && apiRuntime === 'python' ? 'FastAPI is a supported Python API pattern.' : serviceUseCase === 'api' ? 'Node.js is the default API starter when you have no runtime preference.' : 'SCAPE suggests an editable Node.js API starter while you decide.'}</p></div>
-                                  <button type="button" disabled={!recommendedTemplate} onClick={() => recommendedTemplate && selectTemplateWithDefaults(recommendedTemplate.id)} className="shrink-0 rounded-full bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover disabled:opacity-50">Use suggestion</button>
+
+                        {advisorEnabled && (
+                          <div className="mt-4 space-y-5 border-t border-border pt-4">
+                            <div>
+                              <p className="mb-2.5 text-xs font-semibold text-text">1. What are you deploying?</p>
+                              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="What are you deploying?">
+                                {([
+                                  {
+                                    value: 'website',
+                                    title: 'Website / Frontend',
+                                    hint: 'React, Vite, or static HTML/CSS/JS',
+                                  },
+                                  {
+                                    value: 'api',
+                                    title: 'Backend API',
+                                    hint: 'Express, FastAPI, or server endpoint',
+                                  },
+                                  {
+                                    value: 'container',
+                                    title: 'Docker Container',
+                                    hint: 'Repo already has its own Dockerfile',
+                                  },
+                                  {
+                                    value: 'unsure',
+                                    title: 'Not sure yet',
+                                    hint: 'Start with a safe Node.js default',
+                                  },
+                                ] as const).map((choice) => {
+                                  const active = serviceUseCase === choice.value;
+                                  return (
+                                    <button
+                                      key={choice.value}
+                                      type="button"
+                                      role="radio"
+                                      aria-checked={active}
+                                      onClick={() => setServiceUseCase(choice.value)}
+                                      className={`flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors ${
+                                        active
+                                          ? 'border-primary bg-primary-light/30'
+                                          : 'border-border bg-surface hover:border-primary/35'
+                                      }`}
+                                    >
+                                      <div className="min-w-0">
+                                        <p className="text-xs font-semibold text-text">{choice.title}</p>
+                                        <p className="mt-0.5 text-[11px] leading-4 text-text-muted">{choice.hint}</p>
+                                      </div>
+                                      <span
+                                        className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border ${
+                                          active ? 'border-primary bg-primary text-white' : 'border-border'
+                                        }`}
+                                        aria-hidden="true"
+                                      >
+                                        {active && <Check className="h-2.5 w-2.5" />}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            {serviceUseCase === 'api' && (
+                              <div>
+                                <p className="mb-2 text-xs font-semibold text-text">2. Which runtime do you use?</p>
+                                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Preferred API runtime">
+                                  {([
+                                    { value: 'nodejs', label: 'Node.js' },
+                                    { value: 'python', label: 'Python / FastAPI' },
+                                    { value: 'undecided', label: 'Pick for me (Node.js)' },
+                                  ] as const).map((runtime) => {
+                                    const active = apiRuntime === runtime.value;
+                                    return (
+                                      <button
+                                        key={runtime.value}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={active}
+                                        onClick={() => setApiRuntime(runtime.value)}
+                                        className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                                          active
+                                            ? 'border-primary bg-primary text-white'
+                                            : 'border-border bg-surface text-text-secondary hover:border-primary/40 hover:text-text'
+                                        }`}
+                                      >
+                                        {runtime.label}
+                                      </button>
+                                    );
+                                  })}
                                 </div>
                               </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
+                            )}
+
+                            {(() => {
+                              const isApplied = Boolean(
+                                recommendedTemplate &&
+                                  (selectedTemplateId || templates[0]?.id) === recommendedTemplate.id,
+                              );
+                              const reason =
+                                serviceUseCase === 'website'
+                                  ? 'Serves built static assets from S3 + CloudFront CDN — no server or database needed.'
+                                  : serviceUseCase === 'container'
+                                    ? 'Builds and runs your Dockerfile on ECS/EC2 behind a load balancer.'
+                                    : serviceUseCase === 'api' && apiRuntime === 'python'
+                                      ? 'Deploys a Python FastAPI service with optional PostgreSQL RDS and load balancer.'
+                                      : serviceUseCase === 'api'
+                                        ? 'Deploys a Node.js API with optional PostgreSQL RDS and load balancer.'
+                                        : 'Starts you with the Node.js API template — you can still adjust every setting on the next step.';
+                              return (
+                                <div className="flex flex-col justify-between gap-3 rounded-xl border border-primary/25 bg-surface px-4 py-3.5 sm:flex-row sm:items-center">
+                                  <div className="min-w-0">
+                                    <p className="font-mono text-[10px] uppercase tracking-wider text-primary">
+                                      Suggested template
+                                    </p>
+                                    <p className="mt-0.5 text-sm font-semibold text-text">
+                                      {recommendedTemplate ? recommendedTemplate.name : 'Recommendation unavailable'}
+                                    </p>
+                                    <p className="mt-0.5 text-xs leading-5 text-text-secondary">{reason}</p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={!recommendedTemplate || isApplied}
+                                    onClick={() => recommendedTemplate && selectTemplateWithDefaults(recommendedTemplate.id)}
+                                    className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                                      isApplied
+                                        ? 'border border-secondary/35 bg-secondary/10 text-secondary'
+                                        : 'bg-primary text-white hover:bg-primary-hover disabled:opacity-50'
+                                    }`}
+                                  >
+                                    {isApplied ? (
+                                      <>
+                                        <Check className="h-3.5 w-3.5" /> Selected
+                                      </>
+                                    ) : (
+                                      'Apply suggestion'
+                                    )}
+                                  </button>
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        )}
                       </section>
 
-                      <div className="flex justify-end pt-2"><button type="button" onClick={handleNext} disabled={templatesLoading || templates.length === 0} className="gpu-interactive inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-white hover:bg-primary-hover disabled:opacity-50">Configure this stack <ChevronRight className="h-4 w-4" /></button></div>
+                      <div className="flex justify-end pt-1"><button type="button" onClick={handleNext} disabled={templatesLoading || templates.length === 0} className="gpu-interactive inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-white hover:bg-primary-hover disabled:opacity-50">Configure this stack <ChevronRight className="h-4 w-4" /></button></div>
                     </>
                   )}
 
@@ -551,11 +660,6 @@ export const CreateServicePage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="border-y border-border py-5">
-                        <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="page-eyebrow">{selectedMeta.runtimeLabel}</p><h3 className="mt-1 text-sm font-semibold text-text">Repository contract</h3></div><span className="font-mono text-[9px] text-text-muted">BEFORE CONNECTING</span></div>
-                        <ul className="space-y-2 text-xs leading-5 text-text-secondary">{selectedMeta.contractItems.map((item) => <li key={item} className="flex gap-2"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary" />{item}</li>)}</ul>
-                      </div>
-
                       {!selectedMeta.isApi ? (
                         <section className="space-y-4"><div><p className="page-eyebrow">Static delivery</p><h3 className="mt-1 text-sm font-semibold text-text">Build and publish</h3><p className="mt-1 text-xs text-text-secondary">GitHub Actions builds your site and publishes the output to private S3 behind CloudFront.</p></div><div className="grid gap-4 sm:grid-cols-2"><div><label htmlFor="static-build-command" className="mb-1.5 block text-xs font-semibold text-text">Build command</label><input id="static-build-command" value={buildCommand} onChange={(event) => setBuildCommand(event.target.value)} placeholder="npm run build" className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text" /></div><div><label htmlFor="static-output-dir" className="mb-1.5 block text-xs font-semibold text-text">Publish output directory</label><input id="static-output-dir" value={outputDirectory} onChange={(event) => setOutputDirectory(event.target.value)} placeholder="dist" className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text" /></div></div></section>
                       ) : (
@@ -564,15 +668,15 @@ export const CreateServicePage: React.FC = () => {
                           <div className="grid gap-4 sm:grid-cols-2"><div><label htmlFor="container-port" className="mb-1.5 block text-xs font-semibold text-text">Container HTTP port</label><input id="container-port" type="number" min={1} max={65535} value={Number.isFinite(containerPort) ? containerPort : ''} onChange={(event) => { const parsed = Number(event.target.value); setContainerPort(Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 3000); }} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text" /></div><div><label htmlFor="health-check-path" className="mb-1.5 block text-xs font-semibold text-text">Health-check path</label><input id="health-check-path" value={healthCheckPath} onChange={(event) => setHealthCheckPath(event.target.value)} placeholder="/health" className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text" /></div></div>
                           <label htmlFor="include-database" className="flex cursor-pointer items-start gap-3 border-l-2 border-secondary pl-4"><input id="include-database" type="checkbox" checked={includeDatabase} onChange={(event) => setIncludeDatabase(event.target.checked)} className="mt-1 h-4 w-4 accent-primary" /><span><span className="block text-sm font-semibold text-text">Add private RDS PostgreSQL</span><span className="mt-1 block text-xs leading-5 text-text-secondary">Creates a private database and injects connection settings and a Secrets Manager password. Turn this off for stateless APIs.</span></span></label>
                           <div className="border-t border-border pt-5"><div className="mb-3"><p className="page-eyebrow">Capacity choice</p><h3 className="mt-1 text-sm font-semibold text-text">Where should the application run?</h3></div><div className="grid gap-3 sm:grid-cols-2">
-                            {([{ id: 'ec2', title: 'Amazon EC2', detail: 'Choose the instance size and pay for the virtual server.' }, { id: 'fargate', title: 'AWS Fargate', detail: 'Set task CPU and memory; AWS manages the servers.' }] as const).map((option) => <button key={option.id} type="button" onClick={() => { setComputeMode(option.id); if (option.id === 'fargate') { const supportedCpu = Object.keys(FARGATE_MEMORY_BY_VCPU).map(Number); if (!supportedCpu.includes(requestedVcpu)) { setRequestedVcpu(1); setRequestedMemoryGiB(2); } else if (!FARGATE_MEMORY_BY_VCPU[requestedVcpu].includes(requestedMemoryGiB)) { setRequestedMemoryGiB(FARGATE_MEMORY_BY_VCPU[requestedVcpu][0]); } } if (option.id === 'ec2' && !ec2InstanceType && recommendedInstance) setEc2InstanceType(recommendedInstance.type); }} aria-pressed={computeMode === option.id} className={`relative border p-4 text-left transition-colors ${computeMode === option.id ? 'border-primary bg-primary-light/45' : 'border-border bg-bg-secondary/40 hover:border-primary/40'}`}><span className="flex items-center justify-between gap-2 text-sm font-semibold text-text">{option.title}{computeMode === option.id && <Check className="h-4 w-4 text-primary" />}</span><span className="mt-1 block text-xs leading-5 text-text-secondary">{option.detail}</span></button>)}
+                            {([{ id: 'ec2', title: 'Amazon EC2', detail: 'Choose the instance size and pay for the virtual server.' }, { id: 'fargate', title: 'AWS Fargate', detail: 'Set task CPU and memory; AWS manages the servers.' }] as const).map((option) => <button key={option.id} type="button" onClick={() => { setComputeMode(option.id); if (option.id === 'fargate') { const supportedCpu = Object.keys(FARGATE_MEMORY_BY_VCPU).map(Number); if (!supportedCpu.includes(requestedVcpu)) { setRequestedVcpu(1); setRequestedMemoryGiB(2); } else if (!FARGATE_MEMORY_BY_VCPU[requestedVcpu].includes(requestedMemoryGiB)) { setRequestedMemoryGiB(FARGATE_MEMORY_BY_VCPU[requestedVcpu][0]); } } if (option.id === 'ec2' && !ec2InstanceType) setEc2InstanceType('t3.small'); }} aria-pressed={computeMode === option.id} className={`relative border p-4 text-left transition-colors ${computeMode === option.id ? 'border-primary bg-primary-light/45' : 'border-border bg-bg-secondary/40 hover:border-primary/40'}`}><span className="flex items-center justify-between gap-2 text-sm font-semibold text-text">{option.title}{computeMode === option.id && <Check className="h-4 w-4 text-primary" />}</span><span className="mt-1 block text-xs leading-5 text-text-secondary">{option.detail}</span></button>)}
                           </div>
-                          <div className="mt-4 grid gap-4 sm:grid-cols-3">
-                            <div>
-                              <label htmlFor="requested-vcpu" className="mb-1.5 block text-xs font-semibold text-text">Requested vCPU</label>
-                              {computeMode === 'fargate' ? (
+                          {computeMode === 'fargate' && (
+                            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                              <div>
+                                <label htmlFor="requested-vcpu" className="mb-1.5 block text-xs font-semibold text-text">Task vCPU</label>
                                 <SelectMenu
                                   id="requested-vcpu"
-                                  ariaLabel="Requested vCPU"
+                                  ariaLabel="Task vCPU"
                                   value={String(requestedVcpu)}
                                   triggerClassName="font-mono"
                                   onChange={(val) => {
@@ -585,49 +689,25 @@ export const CreateServicePage: React.FC = () => {
                                   }}
                                   options={Object.keys(FARGATE_MEMORY_BY_VCPU).map((value) => ({ value, label: value }))}
                                 />
-                              ) : (
-                                <input id="requested-vcpu" type="number" min="0.25" max="192" step="0.25" value={requestedVcpu} onChange={(event) => setRequestedVcpu(Number(event.target.value))} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text" />
-                              )}
-                            </div>
-                            <div>
-                              <label htmlFor="requested-memory" className="mb-1.5 block text-xs font-semibold text-text">Memory (GiB)</label>
-                              {computeMode === 'fargate' ? (
+                              </div>
+                              <div>
+                                <label htmlFor="requested-memory" className="mb-1.5 block text-xs font-semibold text-text">Task Memory (GiB)</label>
                                 <SelectMenu
                                   id="requested-memory"
-                                  ariaLabel="Memory (GiB)"
+                                  ariaLabel="Task Memory (GiB)"
                                   value={String(requestedMemoryGiB)}
                                   triggerClassName="font-mono"
                                   onChange={(val) => setRequestedMemoryGiB(Number(val))}
                                   options={(FARGATE_MEMORY_BY_VCPU[requestedVcpu] ?? [1, 2]).map((value) => ({ value: String(value), label: String(value) }))}
                                 />
-                              ) : (
-                                <input id="requested-memory" type="number" min="0.5" max="1536" step="0.5" value={requestedMemoryGiB} onChange={(event) => setRequestedMemoryGiB(Number(event.target.value))} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text" />
-                              )}
+                              </div>
                             </div>
-                            <div>
-                              <label htmlFor="workload-profile" className="mb-1.5 block text-xs font-semibold text-text">Workload profile</label>
-                              <SelectMenu
-                                id="workload-profile"
-                                ariaLabel="Workload profile"
-                                value={workloadProfile}
-                                onChange={(val) => setWorkloadProfile(val as WorkloadProfile)}
-                                options={[
-                                  { value: 'bursty', label: 'Bursty / intermittent' },
-                                  { value: 'balanced', label: 'General purpose' },
-                                  { value: 'compute', label: 'CPU intensive' },
-                                  { value: 'memory', label: 'Memory intensive' },
-                                ]}
-                              />
-                            </div>
-                          </div>
+                          )}
                           {computeMode === 'ec2' && (
                             <div className="mt-5 border-l-2 border-primary pl-4 pt-1">
-                              <div className="flex flex-wrap items-end justify-between gap-3">
-                                <div>
-                                  <label htmlFor="ec2-instance-type" className="mb-1.5 block text-xs font-semibold text-text">EC2 instance type <span className="text-danger">*</span></label>
-                                  <p className="text-[10px] text-text-muted">Choose an EC2 category first, then select the instance size.</p>
-                                </div>
-                                {recommendedInstance && <button type="button" onClick={() => setEc2InstanceType(recommendedInstance.type)} className="text-[10px] font-semibold text-primary hover:underline">Use recommendation · {recommendedInstance.type}</button>}
+                              <div>
+                                <label htmlFor="ec2-instance-type" className="mb-1.5 block text-xs font-semibold text-text">EC2 instance type <span className="text-danger">*</span></label>
+                                <p className="text-[10px] text-text-muted">Choose an EC2 category first, then select the instance size.</p>
                               </div>
                               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                                 <div>
@@ -671,7 +751,16 @@ export const CreateServicePage: React.FC = () => {
 
                   {currentStep === 3 && (
                     <>
-                      <div><p className="page-eyebrow">03 · Continuous delivery</p><h2 className="mt-1 font-display text-xl font-semibold tracking-tight text-text">Connect your GitHub repository</h2><p className="mt-1 max-w-xl text-xs leading-5 text-text-secondary">Verify SCAPE can access your source before asking it to create a workflow.</p></div>
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="page-eyebrow">03 · Continuous delivery</p>
+                          <Link to="/setup" className="text-xs font-semibold text-primary hover:underline">
+                            Repo setup guide →
+                          </Link>
+                        </div>
+                        <h2 className="mt-1 font-display text-xl font-semibold tracking-tight text-text">Connect your GitHub repository</h2>
+                        <p className="mt-1 max-w-xl text-xs leading-5 text-text-secondary">Verify SCAPE can access your source before asking it to create a workflow.</p>
+                      </div>
                       <div className="space-y-5 border-y border-border py-5">
                         <div><label htmlFor="github-repository" className="mb-1.5 block text-xs font-semibold text-text">Repository URL <span className="text-danger">*</span></label><input id="github-repository" type="url" value={repositoryUrl} onChange={(event) => { setRepositoryUrl(event.target.value); setVerifiedRepository(null); setRepositoryValidationError(null); }} placeholder="https://github.com/owner/repository" autoComplete="url" aria-invalid={Boolean(repositoryValidationError)} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-3 font-mono text-xs text-text placeholder:text-text-muted outline-none focus:border-primary" /><div className="mt-3 flex flex-wrap items-center gap-3"><button type="button" onClick={handleVerifyRepository} disabled={!repositoryUrl.trim() || validateRepositoryMutation.isPending} className="rounded-full border border-primary/25 px-4 py-2 text-xs font-semibold text-primary hover:bg-primary-light disabled:opacity-50">{validateRepositoryMutation.isPending ? 'Verifying access…' : 'Verify repository access'}</button>{verifiedRepository && <span role="status" className="inline-flex items-center gap-1.5 text-xs text-secondary"><Check className="h-3.5 w-3.5" />Verified: {verifiedRepository.fullName}</span>}</div>{repositoryValidationError && <p role="alert" className="mt-3 text-xs text-danger">{repositoryValidationError}</p>}<p className="mt-3 text-[10px] leading-5 text-text-muted">SCAPE adds a deployment workflow to this repository and does not remove application files.</p></div>
                         <div className="max-w-xs"><label htmlFor="expected-duration" className="mb-1.5 block text-xs font-semibold text-text">Expected lifetime (hours) <span className="text-danger">*</span></label><input id="expected-duration" type="number" min={1} max={8760} step={1} value={Number.isFinite(expectedDurationHours) ? expectedDurationHours : ''} onChange={(event) => { const parsed = Number(event.target.value); setExpectedDurationHours(Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 1); }} aria-invalid={!isValidDuration} className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text" /><p className="mt-1.5 text-[10px] text-text-muted">Used to compare planned runtime with actual provision-to-teardown time.</p></div>
@@ -687,7 +776,7 @@ export const CreateServicePage: React.FC = () => {
                       <dl className="divide-y divide-border border-y border-border">
                         {[
                           ['Service', serviceName], ['Template', selectedTemplate?.name ?? '—'], ['AWS region', region], ['Environment', environment], ['Repository', verifiedRepository?.fullName ?? repositoryUrl], ['Expected lifetime', `${expectedDurationHours} hours`],
-                          ...(selectedMeta.isApi ? [['Compute', computeMode === 'ec2' ? `EC2 · ${ec2InstanceType}` : 'AWS Fargate'], ['Capacity', `${requestedVcpu} vCPU · ${requestedMemoryGiB} GiB`], ['Database', includeDatabase ? 'Private RDS PostgreSQL' : 'Stateless · no database'], ['Container health', `:${containerPort} · ${healthCheckPath}`]] : [['Build', buildCommand], ['Publish directory', `${outputDirectory}/`]]),
+                          ...(selectedMeta.isApi ? [['Compute', computeMode === 'ec2' ? `EC2 · ${ec2InstanceType}` : 'AWS Fargate'], ['Capacity', `${effectiveVcpu} vCPU · ${effectiveMemoryGiB} GiB`], ['Database', includeDatabase ? 'Private RDS PostgreSQL' : 'Stateless · no database'], ['Container health', `:${containerPort} · ${healthCheckPath}`]] : [['Build', buildCommand], ['Publish directory', `${outputDirectory}/`]]),
                         ].map(([label, value]) => <div key={label} className="grid grid-cols-[minmax(110px,.65fr)_minmax(0,1.35fr)] gap-4 py-3 text-xs sm:text-sm"><dt className="text-text-muted">{label}</dt><dd className="break-words font-mono font-medium text-text">{value}</dd></div>)}
                       </dl>
                       <div className="flex items-start gap-3 border-l-2 border-warning px-4 py-3"><Shield className="mt-0.5 h-4 w-4 shrink-0 text-warning" /><p className="text-xs leading-5 text-text-secondary">AWS Cost Explorer reports actual spend after usage. The estimate is indicative; storage, data transfer, requests, backups, and taxes may vary.</p></div>
@@ -698,8 +787,30 @@ export const CreateServicePage: React.FC = () => {
               </AnimatePresence>
             </section>
 
-            <div className="min-w-0 lg:col-span-5">
-              <TopologyPreview serviceName={serviceName} template={selectedTemplate} meta={selectedMeta} region={region} environment={environment} computeMode={computeMode} ec2InstanceType={ec2InstanceType} requestedVcpu={requestedVcpu} requestedMemoryGiB={requestedMemoryGiB} includeDatabase={includeDatabase} containerPort={containerPort} healthCheckPath={healthCheckPath} outputDirectory={outputDirectory} expectedDurationHours={expectedDurationHours} isValidRegion={isValidRegion} />
+            <div className="min-w-0 space-y-5 lg:sticky lg:top-24 lg:col-span-5">
+              <TopologyPreview serviceName={serviceName} template={selectedTemplate} meta={selectedMeta} region={region} environment={environment} computeMode={computeMode} ec2InstanceType={ec2InstanceType} requestedVcpu={effectiveVcpu} requestedMemoryGiB={effectiveMemoryGiB} includeDatabase={includeDatabase} containerPort={containerPort} healthCheckPath={healthCheckPath} outputDirectory={outputDirectory} expectedDurationHours={expectedDurationHours} isValidRegion={isValidRegion} />
+
+              {currentStep === 2 && (
+                <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm" aria-label="Repository contract">
+                  <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+                    <div>
+                      <p className="page-eyebrow">{selectedMeta.runtimeLabel}</p>
+                      <h3 className="mt-1 text-sm font-semibold text-text">Repository contract</h3>
+                    </div>
+                    <Link to="/setup" className="font-mono text-[10px] font-semibold text-primary hover:underline">
+                      FULL SETUP GUIDE →
+                    </Link>
+                  </div>
+                  <ul className="space-y-2 text-xs leading-5 text-text-secondary">
+                    {selectedMeta.contractItems.map((item) => (
+                      <li key={item} className="flex gap-2">
+                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </div>
           </div>
         ) : previewOnly ? (
@@ -711,7 +822,7 @@ export const CreateServicePage: React.FC = () => {
               <dl className="mt-8 grid grid-cols-1 gap-x-8 divide-y divide-border border-y border-border sm:grid-cols-2 sm:divide-y-0">
                 {[
                   ['Service', serviceName], ['Template', selectedTemplate?.name ?? '—'], ['AWS region', region], ['Environment', environment],
-                  ...(selectedMeta.isApi ? [['Compute', computeMode === 'ec2' ? `EC2 · ${ec2InstanceType}` : 'AWS Fargate'], ['Capacity', `${requestedVcpu} vCPU · ${requestedMemoryGiB} GiB`], ['Database', includeDatabase ? 'RDS PostgreSQL' : 'Stateless'], ['Health', `:${containerPort} ${healthCheckPath}`]] : [['Hosting', 'S3 + CloudFront'], ['Build', `${buildCommand} → ${outputDirectory}/`]]),
+                  ...(selectedMeta.isApi ? [['Compute', computeMode === 'ec2' ? `EC2 · ${ec2InstanceType}` : 'AWS Fargate'], ['Capacity', `${effectiveVcpu} vCPU · ${effectiveMemoryGiB} GiB`], ['Database', includeDatabase ? 'RDS PostgreSQL' : 'Stateless'], ['Health', `:${containerPort} ${healthCheckPath}`]] : [['Hosting', 'S3 + CloudFront'], ['Build', `${buildCommand} → ${outputDirectory}/`]]),
                 ].map(([label, value]) => <div key={label} className="border-border py-4"><dt className="font-mono text-[9px] uppercase tracking-wider text-text-muted">{label}</dt><dd className="mt-1 break-words text-sm font-semibold text-text">{value}</dd></div>)}
               </dl>
               <div className="mt-7 flex flex-col-reverse justify-between gap-3 sm:flex-row"><button type="button" onClick={() => setCurrentStep(2)} className="text-sm font-semibold text-text-secondary hover:text-text">Edit configuration</button><button type="button" onClick={() => { setPreviewOnly(false); setCurrentStep(1); }} className="gpu-interactive min-h-11 rounded-full bg-primary px-5 text-sm font-bold text-white hover:bg-primary-hover">Start another preview</button></div>

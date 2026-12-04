@@ -8,8 +8,9 @@ import {
 } from '../../src/modules/cost/cost.service.js';
 import { query } from '../../src/database/index.js';
 
-const { mockEstimateServiceCost, mockFetchCostsByService } = vi.hoisted(() => ({
+const { mockEstimateServiceCost, mockResolveLifecycleCostProfile, mockFetchCostsByService } = vi.hoisted(() => ({
   mockEstimateServiceCost: vi.fn(),
+  mockResolveLifecycleCostProfile: vi.fn(),
   mockFetchCostsByService: vi.fn(),
 }));
 
@@ -19,6 +20,7 @@ vi.mock('../../src/database/index.js', () => ({
 
 vi.mock('../../src/modules/cost/cost-estimator.js', () => ({
   estimateServiceCost: mockEstimateServiceCost,
+  resolveLifecycleCostProfile: mockResolveLifecycleCostProfile,
 }));
 
 vi.mock('../../src/modules/cost/explorer-client.js', () => ({
@@ -211,10 +213,17 @@ describe('Cost Service - Unit Tests', () => {
         fields: [],
       });
 
-      await expect(getCostSummary('user-1')).resolves.toEqual({
+      await expect(getCostSummary('user-1')).resolves.toMatchObject({
         hasAwsData: false,
         totalCostUsd: null,
         monthlyCostUsd: null,
+        estimatedTotalPlannedUsd: null,
+        ongoingCostUsd: null,
+        decommissionedTotalCostUsd: null,
+        totalTrackedCostUsd: null,
+        monthlyTrackedCostUsd: null,
+        hourlyBurnRateUsd: 0,
+        projectedMonthlyBurnUsd: 0,
         servicesCount: 0,
         servicesCosts: [],
         monthlyTrend: [],
@@ -223,6 +232,73 @@ describe('Cost Service - Unit Tests', () => {
         'SELECT id, name, status FROM services WHERE owner_id = $1',
         ['user-1'],
       );
+    });
+
+    it('computes planned estimate, ongoing runtime cost, and decommissioned final cost across services', async () => {
+      const twoHoursAgo = new Date(Date.now() - 2 * 3_600_000).toISOString();
+      const fourHoursAgo = new Date(Date.now() - 4 * 3_600_000).toISOString();
+      const threeHoursAgo = new Date(Date.now() - 3 * 3_600_000).toISOString();
+
+      mockResolveLifecycleCostProfile.mockResolvedValue({
+        available: true,
+        source: 'reference_baseline',
+        hourlyEstimateUsd: 0.05,
+        totalEstimateUsd: 0.5,
+        components: [{ serviceName: 'Amazon EC2', hourlyUsd: 0.05 }],
+        includedResources: ['One t3.micro EC2 instance'],
+      });
+
+      vi.mocked(query)
+        .mockResolvedValueOnce({
+          rows: [
+            { id: 'srv-active', name: 'solaris', status: 'active' },
+            { id: 'srv-old', name: 'demo2', status: 'decommissioned' },
+          ],
+          rowCount: 2, command: '', oid: 0, fields: [],
+        })
+        .mockResolvedValueOnce({ rows: [], rowCount: 0, command: '', oid: 0, fields: [] })
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: 'srv-active',
+              name: 'solaris',
+              status: 'active',
+              region: 'ap-south-1',
+              compute_mode: 'ec2',
+              ec2_instance_type: 't3.small',
+              expected_duration_hours: 10,
+              estimated_hourly_cost_usd: '0.05',
+              estimated_total_cost_usd: '0.50',
+              infrastructure_started_at: twoHoursAgo,
+              infrastructure_decommissioned_at: null,
+              terraform_module_path: 'terraform/modules/nodejs-api',
+            },
+            {
+              id: 'srv-old',
+              name: 'demo2',
+              status: 'decommissioned',
+              region: 'us-east-1',
+              compute_mode: 'ec2',
+              ec2_instance_type: 't3.micro',
+              expected_duration_hours: 10,
+              estimated_hourly_cost_usd: '0.05',
+              estimated_total_cost_usd: '0.50',
+              infrastructure_started_at: fourHoursAgo,
+              infrastructure_decommissioned_at: threeHoursAgo,
+              terraform_module_path: 'terraform/modules/python-api',
+            },
+          ],
+          rowCount: 2, command: '', oid: 0, fields: [],
+        });
+
+      const summary = await getCostSummary('user-1');
+      expect(summary.hasAwsData).toBe(false);
+      expect(summary.estimatedTotalPlannedUsd).toBe(1);
+      expect(summary.ongoingCostUsd).toBeCloseTo(0.1, 2);
+      expect(summary.decommissionedTotalCostUsd).toBeCloseTo(0.05, 2);
+      expect(summary.totalTrackedCostUsd).toBeCloseTo(0.15, 2);
+      expect(summary.hourlyBurnRateUsd).toBe(0.05);
+      expect(summary.servicesCosts).toHaveLength(2);
     });
   });
 

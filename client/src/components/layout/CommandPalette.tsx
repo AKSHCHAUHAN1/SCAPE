@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
   BarChart3,
+  BookOpen,
   Boxes,
   Command,
   History,
@@ -110,6 +111,11 @@ const CommandPaletteInner: React.FC<{
         id: 'nav-create', group: 'Navigate', title: 'Create New Service', subtitle: 'Configure compute, region, and a service template', shortcut: 'G N',
         searchTerms: 'new deploy provision create application', icon: <Plus className="h-4 w-4" />,
         onSelect: () => { navigate('/services/new'); onClose(); },
+      },
+      {
+        id: 'nav-setup', group: 'Navigate', title: 'Repository Setup Guide', subtitle: 'Prepare your repo Dockerfile, health check, and GitHub App', shortcut: 'G R',
+        searchTerms: 'setup guide repo dockerfile github actions permissions', icon: <BookOpen className="h-4 w-4" />,
+        onSelect: () => { navigate('/setup'); onClose(); },
       },
       {
         id: 'nav-costs', group: 'Navigate', title: 'Cost Dashboard', subtitle: 'AWS Cost Explorer trends and service breakdown', shortcut: 'G C',

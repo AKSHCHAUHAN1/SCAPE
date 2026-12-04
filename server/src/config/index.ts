@@ -129,7 +129,7 @@ export const config = {
     stateBucket: resolvedStateBucket,
     lockTable: process.env.TF_LOCK_TABLE || bootstrapState.lockTable || 'scape-tf-locks',
     applyTimeoutMs: parseInt(process.env.TF_APPLY_TIMEOUT_MS || '600000', 10),   // 10 min
-    destroyTimeoutMs: parseInt(process.env.TF_DESTROY_TIMEOUT_MS || '900000', 10), // 15 min
+    destroyTimeoutMs: parseInt(process.env.TF_DESTROY_TIMEOUT_MS || '1800000', 10), // 30 min
   },
 
   github: {

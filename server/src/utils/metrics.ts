@@ -42,14 +42,23 @@ export async function renderPrometheusMetrics(): Promise<string> {
     `scape_http_request_duration_seconds_count ${httpRequestTotalCount}`,
   );
 
+  let timer: NodeJS.Timeout | undefined;
   try {
-    const queueCounts = await provisioningQueue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed');
+    const queueCounts = await Promise.race([
+      provisioningQueue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed'),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Redis queue metrics timeout')), 500);
+        timer.unref?.();
+      }),
+    ]);
     lines.push('', '# HELP scape_queue_jobs BullMQ provisioning queue job counts by state', '# TYPE scape_queue_jobs gauge');
     for (const [state, count] of Object.entries(queueCounts)) {
       lines.push(`scape_queue_jobs{state="${escapeLabelValue(state)}"} ${count}`);
     }
   } catch {
     // Keep /metrics available even when Redis connectivity is degraded.
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 
   lines.push('');

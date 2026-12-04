@@ -224,6 +224,140 @@ async function getFargateRate(region: string, resource: 'vCPU' | 'GB'): Promise<
   return findHourlyPrice(matchingProducts);
 }
 
+export interface CostComponentRate {
+  serviceName: string;
+  hourlyUsd: number;
+}
+
+export interface LifecycleCostProfile {
+  available: boolean;
+  source: 'aws_pricing_api' | 'reference_baseline';
+  hourlyEstimateUsd: number;
+  totalEstimateUsd: number;
+  components: CostComponentRate[];
+  includedResources: string[];
+}
+
+const REFERENCE_EC2_HOURLY_USD: Record<string, number> = {
+  't3.micro': 0.0104,
+  't3.small': 0.0208,
+  't3.medium': 0.0416,
+  't3.large': 0.0832,
+  't3.xlarge': 0.1664,
+  't3.2xlarge': 0.3328,
+  'm6i.large': 0.096,
+  'm8i.large': 0.1008,
+  'm8i.xlarge': 0.2016,
+  'c6i.large': 0.085,
+  'c7i.large': 0.0893,
+  'c7i.xlarge': 0.1785,
+  'r6i.large': 0.126,
+  'r7i.large': 0.1323,
+  'r7i.xlarge': 0.2646,
+  'i3.large': 0.156,
+  'i4i.large': 0.172,
+  'g4dn.xlarge': 0.526,
+  'g5.xlarge': 1.006,
+};
+
+const REFERENCE_ALB_HOURLY_USD = 0.0225;
+const REFERENCE_RDS_MICRO_HOURLY_USD = 0.017;
+const REFERENCE_STATIC_HOURLY_USD = 1.5 / 730; // ~$1.50/mo S3 + CloudFront baseline
+
+function getReferenceEc2HourlyUsd(instanceType: string | undefined, vcpu: number, memoryGiB: number): number {
+  const key = (instanceType || 't3.small').trim().toLowerCase();
+  if (key in REFERENCE_EC2_HOURLY_USD) {
+    return REFERENCE_EC2_HOURLY_USD[key];
+  }
+  return Math.max(0.0104, vcpu * 0.02 + memoryGiB * 0.005);
+}
+
+/**
+ * Deterministic AWS on-demand reference rates when the Pricing API IAM action
+ * (`pricing:GetProducts`) is not granted or reachable.
+ */
+export function estimateReferenceServiceCost(input: ServiceCostEstimateInput): LifecycleCostProfile {
+  if (input.modulePath.endsWith('/static-frontend')) {
+    const hourly = Number(REFERENCE_STATIC_HOURLY_USD.toFixed(6));
+    return {
+      available: true,
+      source: 'reference_baseline',
+      hourlyEstimateUsd: hourly,
+      totalEstimateUsd: Number((hourly * input.expectedDurationHours).toFixed(2)),
+      components: [{ serviceName: 'Amazon S3 & CloudFront', hourlyUsd: hourly }],
+      includedResources: ['Amazon S3 static bucket', 'Amazon CloudFront CDN'],
+    };
+  }
+
+  const includesDatabase = input.includeDatabase ?? !input.modulePath.endsWith('/container-api');
+  const computeHourly = input.computeMode === 'ec2'
+    ? getReferenceEc2HourlyUsd(input.ec2InstanceType, input.requestedVcpu, input.requestedMemoryGiB)
+    : input.requestedVcpu * 0.04048 + input.requestedMemoryGiB * 0.004445;
+
+  const components: CostComponentRate[] = [
+    {
+      serviceName: input.computeMode === 'ec2' ? 'Amazon EC2' : 'Amazon ECS Fargate',
+      hourlyUsd: Number(computeHourly.toFixed(6)),
+    },
+    {
+      serviceName: 'Elastic Load Balancing',
+      hourlyUsd: REFERENCE_ALB_HOURLY_USD,
+    },
+    ...(includesDatabase
+      ? [{ serviceName: 'Amazon RDS PostgreSQL', hourlyUsd: REFERENCE_RDS_MICRO_HOURLY_USD }]
+      : []),
+  ];
+
+  const hourlyEstimateUsd = Number(components.reduce((sum, c) => sum + c.hourlyUsd, 0).toFixed(6));
+  const totalEstimateUsd = Number((hourlyEstimateUsd * input.expectedDurationHours).toFixed(2));
+
+  return {
+    available: true,
+    source: 'reference_baseline',
+    hourlyEstimateUsd,
+    totalEstimateUsd,
+    components,
+    includedResources: [
+      input.computeMode === 'ec2' ? `One ${input.ec2InstanceType ?? 't3.small'} EC2 instance` : 'One Linux Fargate task',
+      ...(includesDatabase ? ['One db.t3.micro PostgreSQL RDS instance'] : []),
+      'One Application Load Balancer',
+    ],
+  };
+}
+
+/**
+ * Resolve a service's hourly/total estimate using AWS Pricing API first and
+ * falling back to deterministic AWS on-demand reference rates when unavailable.
+ */
+export async function resolveLifecycleCostProfile(
+  input: ServiceCostEstimateInput,
+): Promise<LifecycleCostProfile> {
+  const reference = estimateReferenceServiceCost(input);
+
+  try {
+    const live = await estimateServiceCost(input);
+    if (live.available && live.hourlyEstimateUsd !== null && live.totalEstimateUsd !== null) {
+      const refTotal = reference.hourlyEstimateUsd || 1;
+      const scale = live.hourlyEstimateUsd / refTotal;
+      return {
+        available: true,
+        source: 'aws_pricing_api',
+        hourlyEstimateUsd: live.hourlyEstimateUsd,
+        totalEstimateUsd: live.totalEstimateUsd,
+        components: reference.components.map((item) => ({
+          serviceName: item.serviceName,
+          hourlyUsd: Number((item.hourlyUsd * scale).toFixed(6)),
+        })),
+        includedResources: live.includedResources,
+      };
+    }
+  } catch {
+    // Fall back to deterministic AWS reference rates when Pricing API cannot be called
+  }
+
+  return reference;
+}
+
 export async function estimateServiceCost(input: ServiceCostEstimateInput): Promise<ServiceCostEstimate> {
   const base = {
     currency: 'USD' as const,

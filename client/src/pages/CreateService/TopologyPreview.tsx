@@ -140,7 +140,7 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
 
   return (
     <aside
-      className="rounded-2xl border border-border bg-surface p-5 shadow-sm lg:sticky lg:top-24 space-y-5"
+      className="rounded-2xl border border-border bg-surface p-4 shadow-sm space-y-4 sm:p-5"
       aria-label="Live infrastructure topology preview"
     >
       {/* Header */}

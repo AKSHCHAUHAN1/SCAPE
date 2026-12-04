@@ -18,6 +18,7 @@ import { authApi } from '../../api/auth.js';
 import { SCAPE_EASE } from '../ui/MotionPrimitives.js';
 import { BrandLogo } from '../ui/BrandLogo.js';
 import { CommandPalette } from './CommandPalette.js';
+import { NotificationBell } from './NotificationBell.js';
 
 interface NavbarProps {
   onToggleSidebar?: () => void;
@@ -41,6 +42,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const { user, logout } = useAuthStore();
   const { resolvedTheme, toggleTheme } = useThemeStore();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
@@ -215,10 +217,25 @@ export const Navbar: React.FC<NavbarProps> = ({
         {!user && <Link to="/login" className="topbar__deploy topbar__deploy--quiet">Sign in</Link>}
 
         {user && (
+          <NotificationBell
+            user={user}
+            open={notificationsOpen}
+            onOpenChange={(nextOpen) => {
+              setNotificationsOpen(nextOpen);
+              if (nextOpen) setMenuOpen(false);
+            }}
+          />
+        )}
+
+        {user && (
           <div className="topbar__identity-wrap">
             <button
               type="button"
-              onClick={() => setMenuOpen((open) => !open)}
+              onClick={() => setMenuOpen((open) => {
+                const next = !open;
+                if (next) setNotificationsOpen(false);
+                return next;
+              })}
               className="topbar__identity gpu-interactive"
               aria-label="Open user menu"
               aria-expanded={menuOpen}

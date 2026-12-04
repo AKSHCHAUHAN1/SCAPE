@@ -48,6 +48,8 @@ describe('WorkflowRenderer', () => {
       expect(yaml).toContain('Deploy — dashboard-frontend');
       expect(yaml).toContain('S3_BUCKET: dashboard-static-bucket');
       expect(yaml).toContain('E1A2B3C4D5E6F');
+      expect(yaml).not.toContain("cache: 'npm'");
+      expect(yaml).toContain('PUBLISH_DIR');
     });
 
     it('renders python-api workflow YAML supporting root or nested backend requirements and python -m pytest', async () => {
@@ -63,6 +65,7 @@ describe('WorkflowRenderer', () => {
       expect(yaml).toContain('Deploy — psychospam-api');
       expect(yaml).toContain('backend/requirements.txt');
       expect(yaml).toContain('python -m pytest');
+      expect(yaml).toContain('PYTEST_STATUS');
     });
 
     it('falls back to default template if file does not exist', async () => {

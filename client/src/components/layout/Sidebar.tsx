@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   BarChart3,
+  BookOpen,
   Boxes,
   ChevronLeft,
   History,
@@ -44,6 +45,7 @@ const NAV_GROUPS: NavGroup[] = [
         isActiveMatch: (path) => path === '/services' || (path.startsWith('/services/') && path !== '/services/new' && !path.endsWith('/costs')),
       },
       { to: '/services/new', label: 'Create Service', shortcut: 'N', icon: Plus, isActiveMatch: (path) => path === '/services/new' },
+      { to: '/setup', label: 'Repo Setup Guide', shortcut: 'R', icon: BookOpen, isActiveMatch: (path) => path === '/setup' },
     ],
   },
   {

@@ -211,6 +211,37 @@ describe('Services Service - Unit Tests', () => {
         }, 'u1')
       ).rejects.toMatchObject({ statusCode: 404 });
     });
+
+    it('excludes decommissioned services when checking duplicate service names', async () => {
+      const mockQuery = vi.mocked(query);
+      mockQuery
+        .mockResolvedValueOnce({
+          rows: [{ id: 'tpl-1', terraform_module_path: 'path/to/tf', template_type: 'nodejs-api' }],
+          rowCount: 1, command: '', oid: 0, fields: [],
+        })
+        .mockResolvedValueOnce({ rows: [], rowCount: 0, command: '', oid: 0, fields: [] })
+        .mockResolvedValueOnce({
+          rows: [{
+            id: 'srv-2', name: 'demo2', owner_id: 'user-1', status: 'pending',
+            region: 'us-east-1', team_id: null, template_id: 'tpl-1',
+          }],
+          rowCount: 1, command: '', oid: 0, fields: [],
+        })
+        .mockResolvedValueOnce({
+          rows: [{ id: 'job-2', status: 'queued', created_at: new Date() }],
+          rowCount: 1, command: '', oid: 0, fields: [],
+        });
+
+      await createService({
+        name: 'demo2',
+        templateId: 'tpl-1',
+        region: 'us-east-1',
+        repositoryUrl: 'https://github.com/acme/my-service',
+        expectedDurationHours: 24,
+      }, 'user-1');
+
+      expect(mockQuery.mock.calls[1]?.[0]).toContain("status <> 'decommissioned'");
+    });
   });
 
   describe('getServiceById()', () => {

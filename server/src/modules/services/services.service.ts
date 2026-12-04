@@ -17,6 +17,7 @@ interface ServiceRow {
   template_id: string;
   template_name?: string | null;
   template_type?: string | null;
+  terraform_module_path?: string | null;
   status: string;
   region: string;
   environment: string;
@@ -33,6 +34,8 @@ interface ServiceRow {
   build_command?: string | null;
   output_directory?: string | null;
   expected_duration_hours: number;
+  estimated_hourly_cost_usd?: string | number | null;
+  estimated_total_cost_usd?: string | number | null;
   infrastructure_started_at: Date | null;
   infrastructure_decommissioned_at: Date | null;
   created_at: Date;
@@ -60,6 +63,7 @@ function formatService(s: ServiceRow) {
     templateId: s.template_id,
     templateName: s.template_name ?? null,
     templateType: s.template_type ?? null,
+    terraformModulePath: s.terraform_module_path ?? null,
     status: s.status,
     region: s.region,
     environment: s.environment,
@@ -76,6 +80,8 @@ function formatService(s: ServiceRow) {
     buildCommand: s.build_command ?? null,
     outputDirectory: s.output_directory ?? null,
     expectedDurationHours: Number(s.expected_duration_hours ?? 24),
+    estimatedHourlyCostUsd: s.estimated_hourly_cost_usd != null ? Number(s.estimated_hourly_cost_usd) : null,
+    estimatedTotalCostUsd: s.estimated_total_cost_usd != null ? Number(s.estimated_total_cost_usd) : null,
     infrastructureStartedAt: s.infrastructure_started_at,
     infrastructureDecommissionedAt: s.infrastructure_decommissioned_at,
     createdAt: s.created_at,
@@ -143,9 +149,10 @@ export async function createService(
   const templateType = String(template.rows[0].template_type || 'nodejs-api');
   const templateDefaults = resolveTemplateDefaults(templateType, input);
 
-  // Check duplicate service name for this account.
+  // Check duplicate active/non-decommissioned service name for this account.
+  // Decommissioned service names can be reused in new services.
   const existing = await query<{ id: string; status: string }>(
-    'SELECT id, status FROM services WHERE name = $1 AND owner_id = $2',
+    `SELECT id, status FROM services WHERE name = $1 AND owner_id = $2 AND status <> 'decommissioned'`,
     [input.name, userId],
   );
   if (existing.rowCount && existing.rowCount > 0) {
@@ -320,7 +327,7 @@ export async function validateGitHubRepository(repositoryUrl: string) {
  */
 export async function getServiceById(serviceId: string, ownerId: string) {
   const result = await query<ServiceRow>(
-    `SELECT s.*, st.name AS template_name, st.template_type AS template_type
+    `SELECT s.*, st.name AS template_name, st.template_type AS template_type, st.terraform_module_path AS terraform_module_path
      FROM services s
      LEFT JOIN service_templates st ON st.id = s.template_id
      WHERE s.id = $1 AND s.owner_id = $2`,

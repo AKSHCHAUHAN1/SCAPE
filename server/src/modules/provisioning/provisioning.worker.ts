@@ -156,6 +156,7 @@ async function processDecommissionJob(job: Job<ProvisioningJobData>) {
   await updateJobStatus(jobId, 'running');
   await updateServiceStatus(serviceId, 'decommissioning');
 
+  let sanitizedLogs: string | undefined;
   try {
     const awsEnv: NodeJS.ProcessEnv = config.aws.provisioningRoleArn
       ? (await assumeProvisioningRole(serviceId, job.data.ownerId, region)) as unknown as NodeJS.ProcessEnv
@@ -164,7 +165,7 @@ async function processDecommissionJob(job: Job<ProvisioningJobData>) {
     const result = await runner.destroy(serviceId, awsEnv, {
       timeoutMs: config.terraform.destroyTimeoutMs,
     });
-    const sanitizedLogs = result.logs ? sanitizeTerraformLogs(result.logs) : undefined;
+    sanitizedLogs = result.logs ? sanitizeTerraformLogs(result.logs) : undefined;
 
     if (!result.success) {
       throw new Error(result.error || 'Terraform destroy failed');
@@ -183,7 +184,7 @@ async function processDecommissionJob(job: Job<ProvisioningJobData>) {
     logger.info({ jobId, serviceId }, 'Service decommission completed');
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Service decommission failed';
-    await updateJobStatus(jobId, 'failed', { errorMessage: message });
+    await updateJobStatus(jobId, 'failed', { errorMessage: message, terraformLogs: sanitizedLogs });
     await updateServiceStatus(serviceId, 'failed');
     await logAction({
       actorId: triggeredBy,
@@ -462,3 +463,41 @@ export const provisioningWorker = new Worker<ProvisioningJobData>(
 provisioningWorker.on('error', (err) => {
   logger.error({ err }, 'Provisioning worker error');
 });
+
+/**
+ * Mark in-flight jobs left in `running` from a previous dev server process as
+ * failed on boot so the UI never stays stuck waiting on a killed Terraform run.
+ */
+export async function reconcileInterruptedJobs(): Promise<void> {
+  if (config.nodeEnv !== 'development') return;
+
+  try {
+    const staleJobs = await query(
+      `UPDATE provisioning_jobs
+       SET status = 'failed',
+           error_message = COALESCE(error_message, 'Provisioning interrupted by server restart. Please retry.'),
+           completed_at = NOW()
+       WHERE status = 'running'
+       RETURNING id, service_id`,
+    );
+
+    const serviceIds = [...new Set(staleJobs.rows.map((row: any) => row.service_id).filter(Boolean))];
+    if (serviceIds.length > 0) {
+      await query(
+        `UPDATE services
+         SET status = 'failed', updated_at = NOW()
+         WHERE id = ANY($1::uuid[]) AND status IN ('provisioning', 'decommissioning')`,
+        [serviceIds],
+      );
+      logger.warn(
+        { count: staleJobs.rows.length, serviceIds },
+        'Reconciled interrupted provisioning jobs left running from a previous server restart',
+      );
+    }
+  } catch (err) {
+    logger.warn(
+      { err: err instanceof Error ? err.message : String(err) },
+      'Failed to reconcile interrupted provisioning jobs on startup',
+    );
+  }
+}

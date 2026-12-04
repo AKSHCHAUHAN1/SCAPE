@@ -5,10 +5,17 @@ import { Navbar } from './Navbar.js';
 import { useAuthStore } from '../../store/authStore.js';
 import { useThemeStore } from '../../store/themeStore.js';
 import { authApi } from '../../api/auth.js';
+import { auditApi } from '../../api/audit.js';
 
 vi.mock('../../api/auth.js', () => ({
   authApi: {
     logout: vi.fn(),
+  },
+}));
+
+vi.mock('../../api/audit.js', () => ({
+  auditApi: {
+    getAccountAuditLogs: vi.fn().mockResolvedValue([]),
   },
 }));
 
@@ -91,5 +98,44 @@ describe('Navbar Component', () => {
       expect(useAuthStore.getState().isAuthenticated).toBe(false);
       expect(mockNavigate).toHaveBeenCalledWith('/login');
     });
+  });
+
+  it('shows notification bell, displays unread alerts, marks read, and navigates on click', async () => {
+    vi.mocked(auditApi.getAccountAuditLogs).mockResolvedValue([
+      {
+        id: 'aud-1',
+        actorId: 'usr-1',
+        action: 'job.succeeded',
+        resourceType: 'service',
+        resourceId: 'srv-123',
+        payload: { serviceEndpoint: 'http://solaris.elb.amazonaws.com' },
+        ipAddress: null,
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+
+    useAuthStore.getState().login('mock-jwt', {
+      id: 'usr-bell',
+      email: 'bell@company.com',
+    });
+
+    render(
+      <MemoryRouter>
+        <Navbar />
+      </MemoryRouter>,
+    );
+
+    const bellBtn = await screen.findByRole('button', { name: /Notifications \(1 unread\)/i });
+    fireEvent.click(bellBtn);
+
+    expect(await screen.findByRole('dialog', { name: 'Notifications' })).toBeInTheDocument();
+    expect(screen.getByText('Infrastructure provisioned')).toBeInTheDocument();
+    expect(screen.getByText('solaris.elb.amazonaws.com')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Mark read/i }));
+    expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Infrastructure provisioned'));
+    expect(mockNavigate).toHaveBeenCalledWith('/services/srv-123');
   });
 });

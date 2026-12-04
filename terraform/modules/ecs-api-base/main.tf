@@ -465,10 +465,12 @@ resource "aws_ecs_service" "app" {
     container_port   = var.container_port
   }
 
+  # Do not depend on aws_autoscaling_group.ecs here: during destroy, keeping the
+  # ASG independent lets Terraform terminate disconnected EC2 container instances
+  # in parallel instead of deadlocking on ECS DRAINING.
   depends_on = [
     aws_lb_listener.http,
     aws_iam_role_policy_attachment.ecs_execution,
-    aws_autoscaling_group.ecs,
   ]
   tags = local.tags
 }

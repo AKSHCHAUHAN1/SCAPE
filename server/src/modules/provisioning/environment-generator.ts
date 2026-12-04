@@ -270,6 +270,33 @@ export function getProjectRoot(): string {
 }
 
 /**
+ * Copy a pre-resolved `.terraform.lock.hcl` into the generated environment
+ * directory when available so `terraform init` can reuse `TF_PLUGIN_CACHE_DIR`
+ * immediately instead of re-downloading providers from the registry.
+ */
+export async function seedProviderLockfile(envDir: string, projectRoot = getProjectRoot()): Promise<void> {
+  if (typeof fs.access !== 'function' || typeof fs.copyFile !== 'function') return;
+
+  const targetLockfile = path.join(envDir, '.terraform.lock.hcl');
+  const alreadyExists = await fs.access(targetLockfile).then(() => true, () => false);
+  if (alreadyExists) return;
+
+  const candidateLockfiles = [
+    path.join(projectRoot, 'terraform', 'bootstrap', '.terraform.lock.hcl'),
+    path.join(projectRoot, 'terraform', 'foundation', '.terraform.lock.hcl'),
+  ];
+
+  for (const sourcePath of candidateLockfiles) {
+    try {
+      await fs.copyFile(sourcePath, targetLockfile);
+      return;
+    } catch {
+      // Try next candidate lockfile
+    }
+  }
+}
+
+/**
  * Generate the environment directory for a service.
  * Creates `terraform/environments/<service-id>/` with all required files.
  *
@@ -293,6 +320,7 @@ export async function generateEnvironment(cfg: EnvironmentConfig): Promise<strin
     fs.writeFile(path.join(envDir, 'main.tf'), generateMainTf(cfg)),
     fs.writeFile(path.join(envDir, 'backend.tf'), generateBackendTf(cfg)),
     fs.writeFile(path.join(envDir, 'terraform.tfvars.json'), generateTfVarsJson(cfg)),
+    seedProviderLockfile(envDir, projectRoot),
   ]);
 
   logger.info(

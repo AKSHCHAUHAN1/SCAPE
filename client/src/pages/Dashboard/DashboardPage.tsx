@@ -95,14 +95,22 @@ export const DashboardPage: React.FC = () => {
     (deployment) => !deployment.serviceId || !decommissionedIds.has(deployment.serviceId),
   );
   const failedServices = liveServices.filter((service) => service.status === 'failed');
-  const monthlyTrend = costSummary?.monthlyTrend ?? [];
-  const currentMonthCost = costSummary?.monthlyCostUsd;
+  const hasAwsData = Boolean(costSummary?.hasAwsData);
+  const monthlyTrend = (costSummary?.monthlyTrend?.length ?? 0) > 0
+    ? (costSummary?.monthlyTrend ?? [])
+    : (costSummary?.estimatedMonthlyTrend ?? []);
+  const currentMonthCost = costSummary?.monthlyCostUsd
+    ?? (services.length > 0 ? costSummary?.monthlyTrackedCostUsd : undefined)
+    ?? undefined;
   const previousMonthCost = monthlyTrend.length > 1 ? monthlyTrend[monthlyTrend.length - 2]?.amountUsd : undefined;
   const costDelta = currentMonthCost != null && previousMonthCost != null ? currentMonthCost - previousMonthCost : undefined;
   const topServices = [...(costSummary?.servicesCosts ?? [])]
-    .filter((entry) => entry.totalUsd !== null && !decommissionedIds.has(entry.serviceId))
-    .sort((a, b) => (b.totalUsd ?? 0) - (a.totalUsd ?? 0))
+    .filter((entry) => !decommissionedIds.has(entry.serviceId) && (entry.totalUsd ?? entry.effectiveCostUsd ?? entry.estimatedTotalCostUsd) != null)
+    .sort((a, b) => (b.totalUsd ?? b.effectiveCostUsd ?? b.estimatedTotalCostUsd ?? 0) - (a.totalUsd ?? a.effectiveCostUsd ?? a.estimatedTotalCostUsd ?? 0))
     .slice(0, 3);
+  const showBurnStats = Boolean(
+    costSummary && (services.length > 0 || hasAwsData || costSummary.estimatedTotalPlannedUsd != null || costSummary.totalTrackedCostUsd != null),
+  );
 
   const primaryNextStep = failedServices.length
     ? { title: 'Review failed service', detail: `${failedServices[0].name} needs attention`, href: `/services/${failedServices[0].id}` }
@@ -207,19 +215,70 @@ export const DashboardPage: React.FC = () => {
           <article className="relative flex flex-col overflow-hidden rounded-[1.5rem] border border-border bg-bg-secondary/65 p-5 sm:p-7 xl:col-span-5">
             <div className="flex items-start justify-between gap-4">
               <div><p className="page-eyebrow">Financial signal</p><h2 className="mt-1 font-display text-lg font-semibold text-text">Monthly cloud burn</h2></div>
-              <span className="rounded-full border border-border bg-surface px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider text-text-muted">USD · AWS</span>
+              <span className="rounded-full border border-border bg-surface px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider text-text-muted">
+                {hasAwsData ? 'USD · AWS' : showBurnStats ? 'USD · EST. BURN' : 'USD · AWS'}
+              </span>
             </div>
             <div className="mt-5 flex items-end justify-between gap-4">
               <p className="font-serif-accent text-5xl leading-none text-text sm:text-6xl tabular-nums">
                 {currentMonthCost == null ? '—' : <AnimatedNumber value={currentMonthCost} prefix="$" decimals={2} />}
               </p>
-              {costDelta !== undefined && <span className={`mb-1 inline-flex items-center gap-1 font-mono text-[10px] ${costDelta <= 0 ? 'text-secondary' : 'text-warning'}`}>{costDelta <= 0 ? <ArrowDownRight className="h-3.5 w-3.5" /> : <ArrowUpRight className="h-3.5 w-3.5" />}{costDelta >= 0 ? '+' : ''}${costDelta.toFixed(2)} vs prior month</span>}
+              {costDelta !== undefined ? (
+                <span className={`mb-1 inline-flex items-center gap-1 font-mono text-[10px] ${costDelta <= 0 ? 'text-secondary' : 'text-warning'}`}>{costDelta <= 0 ? <ArrowDownRight className="h-3.5 w-3.5" /> : <ArrowUpRight className="h-3.5 w-3.5" />}{costDelta >= 0 ? '+' : ''}${costDelta.toFixed(2)} vs prior month</span>
+              ) : showBurnStats && costSummary?.hourlyBurnRateUsd ? (
+                <span className="mb-1 inline-flex items-center gap-1 font-mono text-[10px] text-secondary tabular-nums">
+                  ${costSummary.hourlyBurnRateUsd.toFixed(4)}/hr active
+                </span>
+              ) : null}
             </div>
             <div className="mt-4 border-y border-border/80 py-2"><TrendLine values={monthlyTrend.map((point) => point.amountUsd)} /></div>
-            <div className="mt-3 flex items-center justify-between font-mono text-[9px] text-text-muted"><span>RECENT MONTHS</span><span>{costLoading ? 'SYNCING…' : costSummary?.hasAwsData === false ? 'NO AWS RECORDS YET' : 'COST EXPLORER'}</span></div>
-            {!costSummary?.hasAwsData && currentMonthCost == null && <p className="mt-3 text-xs text-text-muted">No AWS cost records reported yet</p>}
-            <div className="mt-5 space-y-2">
-              {topServices.map((service) => <div key={service.serviceId} className="flex items-center justify-between gap-4 text-xs"><span className="truncate text-text-secondary">{service.serviceName}</span><span className="font-mono tabular-nums text-text">${service.totalUsd?.toFixed(2)}</span></div>)}
+            <div className="mt-3 flex items-center justify-between font-mono text-[9px] text-text-muted">
+              <span>{hasAwsData ? 'RECENT MONTHS' : 'BURN TELEMETRY'}</span>
+              <span>{costLoading ? 'SYNCING…' : hasAwsData ? 'COST EXPLORER' : showBurnStats ? 'RUNTIME + CONFIG ESTIMATE' : 'NO AWS RECORDS YET'}</span>
+            </div>
+            {!hasAwsData && currentMonthCost == null && !showBurnStats && <p className="mt-3 text-xs text-text-muted">No AWS cost records reported yet</p>}
+            {showBurnStats && (
+              <div className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-border bg-surface/75 p-3">
+                <div>
+                  <span className="block font-mono text-[9px] uppercase tracking-wider text-text-muted">Planned Est.</span>
+                  <span className="mt-0.5 block font-mono text-xs font-semibold text-text tabular-nums">
+                    {costSummary?.estimatedTotalPlannedUsd == null ? '—' : `$${costSummary.estimatedTotalPlannedUsd.toFixed(2)}`}
+                  </span>
+                </div>
+                <div>
+                  <span className="block font-mono text-[9px] uppercase tracking-wider text-text-muted">Ongoing Active</span>
+                  <span className="mt-0.5 block font-mono text-xs font-semibold text-secondary tabular-nums">
+                    {costSummary?.ongoingCostUsd == null ? '—' : `$${costSummary.ongoingCostUsd.toFixed(2)}`}
+                  </span>
+                </div>
+                <div>
+                  <span className="block font-mono text-[9px] uppercase tracking-wider text-text-muted">Projected / Mo</span>
+                  <span className="mt-0.5 block font-mono text-xs font-semibold text-text tabular-nums">
+                    {costSummary?.projectedMonthlyBurnUsd ? `$${costSummary.projectedMonthlyBurnUsd.toFixed(2)}` : '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className="block font-mono text-[9px] uppercase tracking-wider text-text-muted">Decommissioned</span>
+                  <span className="mt-0.5 block font-mono text-xs font-semibold text-text tabular-nums">
+                    {costSummary?.decommissionedTotalCostUsd == null ? '—' : `$${costSummary.decommissionedTotalCostUsd.toFixed(2)}`}
+                  </span>
+                </div>
+              </div>
+            )}
+            <div className="mt-4 space-y-2">
+              {topServices.map((service) => {
+                const displayAmount = service.totalUsd ?? service.effectiveCostUsd ?? service.estimatedTotalCostUsd;
+                const tag = service.totalUsd != null ? '' : service.effectiveCostUsd != null ? 'ongoing' : 'est.';
+                return (
+                  <div key={service.serviceId} className="flex items-center justify-between gap-4 text-xs">
+                    <span className="truncate text-text-secondary">
+                      {service.serviceName}
+                      {tag && <span className="ml-1.5 font-mono text-[9px] text-text-muted">({tag})</span>}
+                    </span>
+                    <span className="font-mono tabular-nums text-text">${displayAmount?.toFixed(2)}</span>
+                  </div>
+                );
+              })}
             </div>
             <div className="mt-auto pt-6">
               <Link to={primaryNextStep.href} className="group flex items-center justify-between gap-4 border-t border-border pt-4">

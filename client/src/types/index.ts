@@ -135,6 +135,8 @@ export interface Service {
   buildCommand?: string | null;
   outputDirectory?: string | null;
   expectedDurationHours?: number;
+  estimatedHourlyCostUsd?: number | null;
+  estimatedTotalCostUsd?: number | null;
   infrastructureStartedAt?: string | null;
   infrastructureDecommissionedAt?: string | null;
   createdAt: string;
@@ -243,14 +245,29 @@ export interface CreateServiceResponse {
 
 export interface ServiceCostResponse {
   serviceId: string;
+  serviceName?: string;
   serviceStatus: ServiceStatus;
   hasAwsData: boolean;
   totalUsd: number | null;
+  estimatedHourlyCostUsd?: number | null;
+  estimatedTotalCostUsd?: number | null;
+  ongoingCostUsd?: number | null;
+  finalCostUsd?: number | null;
+  effectiveCostUsd?: number | null;
+  costSource?: 'aws_actual' | 'aws_pricing_api' | 'reference_baseline' | 'none';
   expectedDurationHours: number;
   actualRuntimeHours: number | null;
   records: CostRecord[];
   awsServiceBreakdown: {
     serviceName: string;
+    amountUsd: number;
+  }[];
+  estimatedServiceBreakdown?: {
+    serviceName: string;
+    amountUsd: number;
+  }[];
+  monthlyEstimatedTrend?: {
+    month: string;
     amountUsd: number;
   }[];
 }
@@ -282,14 +299,43 @@ export interface CostSummary {
   hasAwsData: boolean;
   totalCostUsd: number | null;
   monthlyCostUsd: number | null;
+  estimatedTotalPlannedUsd?: number | null;
+  ongoingCostUsd?: number | null;
+  decommissionedTotalCostUsd?: number | null;
+  totalTrackedCostUsd?: number | null;
+  monthlyTrackedCostUsd?: number | null;
+  hourlyBurnRateUsd?: number;
+  projectedMonthlyBurnUsd?: number;
+  activeServicesCount?: number;
+  decommissionedServicesCount?: number;
   servicesCount: number;
   servicesCosts: {
     serviceId: string;
     serviceName: string;
+    status?: ServiceStatus | null;
+    region?: string | null;
+    computeMode?: 'fargate' | 'ec2' | null;
+    ec2InstanceType?: string | null;
     totalUsd: number | null;
+    estimatedHourlyCostUsd?: number | null;
+    estimatedTotalCostUsd?: number | null;
+    ongoingCostUsd?: number | null;
+    finalCostUsd?: number | null;
+    effectiveCostUsd?: number | null;
+    expectedDurationHours?: number;
+    actualRuntimeHours?: number | null;
+    costSource?: 'aws_actual' | 'aws_pricing_api' | 'reference_baseline' | 'none';
   }[];
   monthlyTrend: {
     month: string;
+    amountUsd: number;
+  }[];
+  estimatedMonthlyTrend?: {
+    month: string;
+    amountUsd: number;
+  }[];
+  estimatedServiceMix?: {
+    serviceName: string;
     amountUsd: number;
   }[];
 }

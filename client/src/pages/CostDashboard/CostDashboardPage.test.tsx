@@ -76,4 +76,77 @@ describe('CostDashboardPage Period Filter Menu', () => {
     expect(screen.queryByRole('menu', { name: 'Filter trend period' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /All available/i })).toBeInTheDocument();
   });
+
+  it('displays planned estimates, ongoing active spend, and decommissioned total before AWS actuals arrive', () => {
+    vi.mocked(costHooks.useCostSummary).mockReturnValue({
+      data: {
+        hasAwsData: false,
+        totalCostUsd: null,
+        monthlyCostUsd: null,
+        estimatedTotalPlannedUsd: 2.15,
+        ongoingCostUsd: 0.18,
+        decommissionedTotalCostUsd: 0.05,
+        totalTrackedCostUsd: 0.23,
+        monthlyTrackedCostUsd: 0.23,
+        hourlyBurnRateUsd: 0.0603,
+        projectedMonthlyBurnUsd: 44.02,
+        servicesCount: 2,
+        servicesCosts: [
+          {
+            serviceId: 'srv-active',
+            serviceName: 'solaris',
+            status: 'active',
+            region: 'ap-south-1',
+            computeMode: 'ec2',
+            ec2InstanceType: 't3.small',
+            totalUsd: null,
+            estimatedHourlyCostUsd: 0.0603,
+            estimatedTotalCostUsd: 1.45,
+            ongoingCostUsd: 0.18,
+            finalCostUsd: null,
+            effectiveCostUsd: 0.18,
+            expectedDurationHours: 24,
+            actualRuntimeHours: 3.0,
+          },
+          {
+            serviceId: 'srv-old',
+            serviceName: 'demo2',
+            status: 'decommissioned',
+            region: 'us-east-1',
+            computeMode: 'ec2',
+            ec2InstanceType: 't3.micro',
+            totalUsd: null,
+            estimatedHourlyCostUsd: 0.0499,
+            estimatedTotalCostUsd: 0.7,
+            ongoingCostUsd: null,
+            finalCostUsd: 0.05,
+            effectiveCostUsd: 0.05,
+            expectedDurationHours: 14,
+            actualRuntimeHours: 0.98,
+          },
+        ],
+        monthlyTrend: [],
+        estimatedMonthlyTrend: [{ month: '2026-12', amountUsd: 0.23 }],
+        estimatedServiceMix: [{ serviceName: 'Amazon EC2', amountUsd: 0.08 }],
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as any);
+
+    render(
+      <MemoryRouter>
+        <CostDashboardPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('Planned estimates')).toBeInTheDocument();
+    expect(screen.getByText('$2.15')).toBeInTheDocument();
+    expect(screen.getAllByText('$0.18').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('$0.05').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('solaris').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('demo2').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Ongoing').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Final total').length).toBeGreaterThan(0);
+  });
 });

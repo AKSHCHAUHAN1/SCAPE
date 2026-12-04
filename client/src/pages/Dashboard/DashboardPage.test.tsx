@@ -324,4 +324,80 @@ describe('DashboardPage Component', () => {
     expect(screen.queryByText('demo4')).not.toBeInTheDocument();
     expect(screen.getByText('Archived history (1)')).toBeInTheDocument();
   });
+
+  it('shows monthly cloud burn stats from configuration estimates and runtime when services exist before AWS sync', () => {
+    vi.mocked(healthHooks.usePlatformMetrics).mockReturnValue({
+      data: {
+        status: 'healthy',
+        uptimeMs: 10000,
+        uptimeFormatted: '10s',
+        timestamp: new Date().toISOString(),
+        platform: {
+          services: { total: 2, active: 1, pending: 0, failed: 0 },
+          deployments: { total: 1, activeJobs: 0, successRate: 100, recentDeployments: [] },
+          cost: { totalSpendUsd: null },
+          infrastructure: {
+            database: 'healthy',
+            api: 'healthy',
+            provisioningQueue: 'operational',
+            costSync: 'scheduled',
+          },
+        },
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+      dataUpdatedAt: Date.now(),
+    } as any);
+
+    vi.mocked(costHooks.useCostSummary).mockReturnValue({
+      data: {
+        hasAwsData: false,
+        totalCostUsd: null,
+        monthlyCostUsd: null,
+        estimatedTotalPlannedUsd: 2.15,
+        ongoingCostUsd: 0.18,
+        decommissionedTotalCostUsd: 0.05,
+        totalTrackedCostUsd: 0.23,
+        monthlyTrackedCostUsd: 0.23,
+        hourlyBurnRateUsd: 0.0603,
+        projectedMonthlyBurnUsd: 44.02,
+        servicesCount: 2,
+        servicesCosts: [
+          {
+            serviceId: 'srv-live',
+            serviceName: 'solaris',
+            status: 'active',
+            totalUsd: null,
+            effectiveCostUsd: 0.18,
+            estimatedTotalCostUsd: 1.45,
+          },
+        ],
+        monthlyTrend: [],
+        estimatedMonthlyTrend: [{ month: '2026-12', amountUsd: 0.23 }],
+      },
+      isLoading: false,
+      isError: false,
+    } as any);
+
+    vi.mocked(servicesHooks.useServices).mockReturnValue({
+      data: [
+        { id: 'srv-live', name: 'solaris', status: 'active', region: 'ap-south-1', environment: 'development' },
+        { id: 'srv-old', name: 'demo2', status: 'decommissioned', region: 'us-east-1', environment: 'development' },
+      ],
+      isLoading: false,
+    } as any);
+
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('USD · EST. BURN')).toBeInTheDocument();
+    expect(screen.getByText('$2.15')).toBeInTheDocument();
+    expect(screen.getByText('$44.02')).toBeInTheDocument();
+    expect(screen.getByText('$0.05')).toBeInTheDocument();
+    expect(screen.getByText('$0.0603/hr active')).toBeInTheDocument();
+  });
 });
