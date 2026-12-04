@@ -13,6 +13,24 @@ locals {
     split("/", var.github_repository)[1],
     var.github_repository_id
   )
+  environment_profiles = {
+    development = {
+      s3_versioning_status = "Suspended"
+      cf_default_ttl       = 60
+      cf_max_ttl           = 300
+    }
+    staging = {
+      s3_versioning_status = "Enabled"
+      cf_default_ttl       = 300
+      cf_max_ttl           = 3600
+    }
+    production = {
+      s3_versioning_status = "Enabled"
+      cf_default_ttl       = 3600
+      cf_max_ttl           = 86400
+    }
+  }
+  env_profile = lookup(local.environment_profiles, var.environment, local.environment_profiles["development"])
   tags = merge(var.tags, {
     "forge:service-id"  = var.service_id
     "forge:user-id"     = local.owner_id
@@ -50,7 +68,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "website" {
 resource "aws_s3_bucket_versioning" "website" {
   bucket = aws_s3_bucket.website.id
   versioning_configuration {
-    status = "Enabled"
+    status = local.env_profile.s3_versioning_status
   }
 }
 
@@ -106,8 +124,8 @@ resource "aws_cloudfront_distribution" "cdn" {
 
     viewer_protocol_policy = "redirect-to-https"
     min_ttl                = 0
-    default_ttl            = 3600
-    max_ttl                = 86400
+    default_ttl            = local.env_profile.cf_default_ttl
+    max_ttl                = local.env_profile.cf_max_ttl
   }
 
   restrictions {

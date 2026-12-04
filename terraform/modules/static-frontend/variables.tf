@@ -15,7 +15,7 @@ variable "region" {
 }
 
 variable "environment" {
-  description = "Deployment environment (dev, staging, prod)"
+  description = "Deployment environment (development, staging, production)"
   type        = string
   default     = "staging"
 }

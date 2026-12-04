@@ -13,12 +13,12 @@ data "aws_ssm_parameter" "ecs_ami" {
 }
 
 locals {
-  ec2_task_cpu    = tostring(max(128, floor(var.requested_vcpu * 1024)))
+  ec2_task_cpu = tostring(max(128, floor(var.requested_vcpu * 1024)))
   # Leave ~25% RAM headroom on EC2 container instances for OS/Docker/ECS agent overhead
   # so a task sized to the selected EC2 instance (e.g. 1 GiB on t3.micro) can be placed.
   ec2_task_memory = tostring(max(256, floor(var.requested_memory_gib * 768)))
   owner_id        = coalesce(var.owner_id, var.owner_team)
-  service_slug = "${trim(substr(replace(lower(var.service_name), "/[^a-z0-9-]/", "-"), 0, 14), "-")}-${substr(replace(var.service_id, "-", ""), 0, 8)}"
+  service_slug    = "${trim(substr(replace(lower(var.service_name), "/[^a-z0-9-]/", "-"), 0, 14), "-")}-${substr(replace(var.service_id, "-", ""), 0, 8)}"
   github_oidc_subject = var.github_owner_id == null || var.github_repository_id == null ? "repo:${var.github_repository}:ref:refs/heads/main" : format(
     "repo:%s@%s/%s@%s:ref:refs/heads/main",
     split("/", var.github_repository)[0],
@@ -26,6 +26,39 @@ locals {
     split("/", var.github_repository)[1],
     var.github_repository_id
   )
+  environment_profiles = {
+    development = {
+      log_retention_days        = 7
+      log_level                 = "debug"
+      rds_instance_class        = "db.t3.micro"
+      rds_backup_retention_days = 1
+      ecs_container_insights    = "disabled"
+      circuit_breaker_rollback  = false
+      alb_deregistration_delay  = 5
+      alb_health_check_interval = 15
+    }
+    staging = {
+      log_retention_days        = 14
+      log_level                 = "info"
+      rds_instance_class        = "db.t3.micro"
+      rds_backup_retention_days = 3
+      ecs_container_insights    = "disabled"
+      circuit_breaker_rollback  = true
+      alb_deregistration_delay  = 15
+      alb_health_check_interval = 30
+    }
+    production = {
+      log_retention_days        = 30
+      log_level                 = "warn"
+      rds_instance_class        = "db.t3.small"
+      rds_backup_retention_days = 7
+      ecs_container_insights    = "enabled"
+      circuit_breaker_rollback  = true
+      alb_deregistration_delay  = 30
+      alb_health_check_interval = 30
+    }
+  }
+  env_profile = lookup(local.environment_profiles, var.environment, local.environment_profiles["development"])
   tags = merge(var.tags, {
     "forge:service-id"  = var.service_id
     "forge:user-id"     = local.owner_id
@@ -34,7 +67,10 @@ locals {
     ManagedBy           = "scape"
   })
   base_container_env = [
-    for k, v in merge(var.runtime_env, { PORT = tostring(var.container_port) }) : {
+    for k, v in merge(var.runtime_env, {
+      PORT      = tostring(var.container_port)
+      LOG_LEVEL = local.env_profile.log_level
+      }) : {
       name  = k
       value = v
     }
@@ -111,12 +147,18 @@ resource "aws_db_subnet_group" "main" {
 
 resource "aws_cloudwatch_log_group" "ecs" {
   name              = "/ecs/${local.service_slug}"
-  retention_in_days = 30
+  retention_in_days = local.env_profile.log_retention_days
   tags              = local.tags
 }
 
 resource "aws_ecs_cluster" "main" {
   name = "${local.service_slug}-cluster"
+
+  setting {
+    name  = "containerInsights"
+    value = local.env_profile.ecs_container_insights
+  }
+
   tags = local.tags
 }
 
@@ -368,12 +410,12 @@ resource "aws_lb_target_group" "app" {
   protocol             = "HTTP"
   target_type          = var.compute_mode == "ec2" ? "instance" : "ip"
   vpc_id               = aws_vpc.main.id
-  deregistration_delay = 15
+  deregistration_delay = local.env_profile.alb_deregistration_delay
   health_check {
     enabled             = true
     path                = var.health_check_path
     matcher             = "200-399"
-    interval            = 30
+    interval            = local.env_profile.alb_health_check_interval
     healthy_threshold   = 2
     unhealthy_threshold = 3
   }
@@ -399,11 +441,11 @@ resource "aws_db_instance" "postgres" {
   storage_type                = "gp3"
   storage_encrypted           = true
   engine                      = "postgres"
-  instance_class              = "db.t3.micro"
+  instance_class              = local.env_profile.rds_instance_class
   db_name                     = "app"
   username                    = "scape_admin"
   manage_master_user_password = true
-  backup_retention_period     = 7
+  backup_retention_period     = local.env_profile.rds_backup_retention_days
   auto_minor_version_upgrade  = true
   publicly_accessible         = false
   skip_final_snapshot         = true
@@ -447,7 +489,7 @@ resource "aws_ecs_service" "app" {
 
   deployment_circuit_breaker {
     enable   = true
-    rollback = false
+    rollback = local.env_profile.circuit_breaker_rollback
   }
 
   dynamic "network_configuration" {
