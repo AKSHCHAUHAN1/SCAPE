@@ -32,6 +32,10 @@ describe('SetupGuidePage', () => {
     renderWithProviders();
 
     expect(screen.getByRole('heading', { name: 'Repository Setup Guide' })).toBeInTheDocument();
+    expect(screen.getByText(/1\. Which Template should I pick\?/i)).toBeInTheDocument();
+    expect(screen.getByText(/2\. Which Environment should I choose\?/i)).toBeInTheDocument();
+    expect(screen.getByText(/3\. Compute: Fargate vs EC2 & Instance Guide/i)).toBeInTheDocument();
+    expect(screen.getByText(/4\. Database \(RDS PostgreSQL\): When, Why & How/i)).toBeInTheDocument();
     expect(screen.getByText(/1\. GitHub App/i)).toBeInTheDocument();
     const createLinks = screen.getAllByRole('link', { name: /Create Service/i });
     expect(createLinks.some((el) => el.getAttribute('href') === '/services/new')).toBe(true);
