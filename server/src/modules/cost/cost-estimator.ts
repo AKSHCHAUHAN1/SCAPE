@@ -6,6 +6,7 @@ import {
 import { STSClient, AssumeRoleCommand } from '@aws-sdk/client-sts';
 import { config } from '../../config/index.js';
 import { logger } from '../../utils/logger.js';
+import { getEnvironmentProfile, type ServiceEnvironment } from '../services/environment-profiles.js';
 
 interface PricingProduct {
   product?: {
@@ -26,6 +27,7 @@ interface PricingProduct {
 export interface ServiceCostEstimateInput {
   region: string;
   modulePath: string;
+  environment?: ServiceEnvironment;
   computeMode: 'fargate' | 'ec2';
   ec2InstanceType?: string;
   requestedVcpu: number;
@@ -185,16 +187,16 @@ async function getEc2Rate(region: string, instanceType: string): Promise<number>
     && attributes.capacitystatus === 'Used');
 }
 
-async function getRdsRate(region: string): Promise<number> {
+async function getRdsRate(region: string, instanceClass: 'db.t3.micro' | 'db.t3.small' = 'db.t3.micro'): Promise<number> {
   const products = await getProducts('AmazonRDS', [
     termMatch('regionCode', region),
-    termMatch('instanceType', 'db.t3.micro'),
+    termMatch('instanceType', instanceClass),
     termMatch('databaseEngine', 'PostgreSQL'),
     termMatch('deploymentOption', 'Single-AZ'),
   ]);
   return findHourlyPrice(products, (attributes) =>
     attributes.regionCode === region
-    && attributes.instanceType === 'db.t3.micro'
+    && attributes.instanceType === instanceClass
     && attributes.databaseEngine === 'PostgreSQL'
     && attributes.deploymentOption === 'Single-AZ');
 }
@@ -261,7 +263,10 @@ const REFERENCE_EC2_HOURLY_USD: Record<string, number> = {
 };
 
 const REFERENCE_ALB_HOURLY_USD = 0.0225;
-const REFERENCE_RDS_MICRO_HOURLY_USD = 0.017;
+const REFERENCE_RDS_HOURLY_USD: Record<'db.t3.micro' | 'db.t3.small', number> = {
+  'db.t3.micro': 0.017,
+  'db.t3.small': 0.034,
+};
 const REFERENCE_STATIC_HOURLY_USD = 1.5 / 730; // ~$1.50/mo S3 + CloudFront baseline
 
 function getReferenceEc2HourlyUsd(instanceType: string | undefined, vcpu: number, memoryGiB: number): number {
@@ -290,6 +295,8 @@ export function estimateReferenceServiceCost(input: ServiceCostEstimateInput): L
   }
 
   const includesDatabase = input.includeDatabase ?? !input.modulePath.endsWith('/container-api');
+  const envProfile = getEnvironmentProfile(input.environment);
+  const rdsInstanceClass = envProfile.rdsInstanceClass;
   const computeHourly = input.computeMode === 'ec2'
     ? getReferenceEc2HourlyUsd(input.ec2InstanceType, input.requestedVcpu, input.requestedMemoryGiB)
     : input.requestedVcpu * 0.04048 + input.requestedMemoryGiB * 0.004445;
@@ -304,7 +311,7 @@ export function estimateReferenceServiceCost(input: ServiceCostEstimateInput): L
       hourlyUsd: REFERENCE_ALB_HOURLY_USD,
     },
     ...(includesDatabase
-      ? [{ serviceName: 'Amazon RDS PostgreSQL', hourlyUsd: REFERENCE_RDS_MICRO_HOURLY_USD }]
+      ? [{ serviceName: 'Amazon RDS PostgreSQL', hourlyUsd: REFERENCE_RDS_HOURLY_USD[rdsInstanceClass] }]
       : []),
   ];
 
@@ -319,7 +326,7 @@ export function estimateReferenceServiceCost(input: ServiceCostEstimateInput): L
     components,
     includedResources: [
       input.computeMode === 'ec2' ? `One ${input.ec2InstanceType ?? 't3.small'} EC2 instance` : 'One Linux Fargate task',
-      ...(includesDatabase ? ['One db.t3.micro PostgreSQL RDS instance'] : []),
+      ...(includesDatabase ? [`One ${rdsInstanceClass} PostgreSQL RDS instance`] : []),
       'One Application Load Balancer',
     ],
   };
@@ -384,6 +391,8 @@ export async function estimateServiceCost(input: ServiceCostEstimateInput): Prom
     throw new Error('A cost estimate is not available for this infrastructure template.');
   }
   const includesDatabase = input.includeDatabase ?? !input.modulePath.endsWith('/container-api');
+  const envProfile = getEnvironmentProfile(input.environment);
+  const rdsInstanceClass = envProfile.rdsInstanceClass;
 
   let prices: number[];
   try {
@@ -398,7 +407,7 @@ export async function estimateServiceCost(input: ServiceCostEstimateInput): Prom
       getApplicationLoadBalancerRate(input.region),
     ];
     if (includesDatabase) {
-      rateRequests.push(getRdsRate(input.region));
+      rateRequests.push(getRdsRate(input.region, rdsInstanceClass));
     }
     prices = await Promise.all(rateRequests);
   } catch (error) {
@@ -414,7 +423,7 @@ export async function estimateServiceCost(input: ServiceCostEstimateInput): Prom
     totalEstimateUsd: Number((hourlyEstimateUsd * input.expectedDurationHours).toFixed(2)),
     includedResources: [
       input.computeMode === 'ec2' ? `One ${input.ec2InstanceType ?? 't3.small'} EC2 instance` : 'One Linux Fargate task',
-      ...(includesDatabase ? ['One db.t3.micro PostgreSQL RDS instance'] : []),
+      ...(includesDatabase ? [`One ${rdsInstanceClass} PostgreSQL RDS instance`] : []),
       'One Application Load Balancer',
     ],
     message: `Estimated fixed baseline for ${input.expectedDurationHours} hours. The estimate assumes one running application task and uses current AWS on-demand list rates; variable charges are not included.`,

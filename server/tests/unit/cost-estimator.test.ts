@@ -10,6 +10,7 @@ vi.mock('@aws-sdk/client-pricing', () => ({
 }));
 
 import {
+  estimateReferenceServiceCost,
   estimateServiceCost,
   getPricingEstimateFailureMessage,
 } from '../../src/modules/cost/cost-estimator.js';
@@ -168,5 +169,34 @@ describe('estimateServiceCost()', () => {
       requestedMemoryGiB: 1,
       expectedDurationHours: 24,
     })).rejects.toThrow('A cost estimate is not available');
+  });
+
+  it('sizes RDS baseline to db.t3.small for production and db.t3.micro for development', () => {
+    const devEstimate = estimateReferenceServiceCost({
+      region: 'ap-south-1',
+      modulePath: 'terraform/modules/nodejs-api',
+      environment: 'development',
+      computeMode: 'ec2',
+      ec2InstanceType: 't3.small',
+      requestedVcpu: 0.5,
+      requestedMemoryGiB: 1,
+      includeDatabase: true,
+      expectedDurationHours: 10,
+    });
+    const prodEstimate = estimateReferenceServiceCost({
+      region: 'ap-south-1',
+      modulePath: 'terraform/modules/nodejs-api',
+      environment: 'production',
+      computeMode: 'ec2',
+      ec2InstanceType: 't3.small',
+      requestedVcpu: 0.5,
+      requestedMemoryGiB: 1,
+      includeDatabase: true,
+      expectedDurationHours: 10,
+    });
+
+    expect(devEstimate.includedResources).toContain('One db.t3.micro PostgreSQL RDS instance');
+    expect(prodEstimate.includedResources).toContain('One db.t3.small PostgreSQL RDS instance');
+    expect(prodEstimate.hourlyEstimateUsd).toBeGreaterThan(devEstimate.hourlyEstimateUsd);
   });
 });

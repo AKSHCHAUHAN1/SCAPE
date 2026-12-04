@@ -210,7 +210,7 @@ export async function processProvisioningJob(job: Job<ProvisioningJobData>) {
       templateType: queuedTemplateType,
       terraformModulePath,
       region,
-      environment = config.nodeEnv,
+      environment = 'development',
       computeMode = 'fargate',
       ec2InstanceType,
       requestedVcpu = 1,

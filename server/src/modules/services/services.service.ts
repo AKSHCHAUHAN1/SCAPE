@@ -214,7 +214,7 @@ export async function createService(
       terraformModulePath: template.rows[0].terraform_module_path,
       repositoryUrl: repository.htmlUrl,
       region: input.region,
-      environment: input.environment,
+      environment,
       computeMode: templateDefaults.computeMode,
       ec2InstanceType: templateDefaults.ec2InstanceType ?? undefined,
       requestedVcpu,

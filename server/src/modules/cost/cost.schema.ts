@@ -7,6 +7,7 @@ export const costQuerySchema = z.object({
 export const serviceCostEstimateSchema = z.object({
   templateId: z.string().uuid(),
   region: z.string().min(5).max(32).regex(/^[a-z0-9]+(?:-[a-z0-9]+)+-\d+$/),
+  environment: z.enum(['development', 'staging', 'production']).optional(),
   computeMode: z.enum(['fargate', 'ec2']).default('fargate'),
   ec2InstanceType: z.string().optional(),
   requestedVcpu: z.number().min(0.25).max(192).default(0.5),

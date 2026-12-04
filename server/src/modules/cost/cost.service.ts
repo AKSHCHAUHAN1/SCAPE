@@ -36,6 +36,7 @@ export async function estimateConfiguredServiceCost(input: ServiceCostEstimateRe
     return await estimateInfrastructureCost({
       region: input.region,
       modulePath: template.rows[0].terraform_module_path,
+      environment: input.environment,
       computeMode: input.computeMode,
       ec2InstanceType: input.ec2InstanceType,
       requestedVcpu: input.requestedVcpu,
@@ -76,6 +77,7 @@ interface ServiceCostInput {
   name?: string;
   status?: string;
   region?: string;
+  environment?: string;
   computeMode?: 'fargate' | 'ec2';
   ec2InstanceType?: string | null;
   requestedVcpu?: number;
@@ -137,6 +139,9 @@ async function resolveServiceLifecycleMetrics(
       resolveLifecycleCostProfile({
         region: service.region || 'ap-south-1',
         modulePath,
+        environment: service.environment === 'staging' || service.environment === 'production'
+          ? service.environment
+          : 'development',
         computeMode: service.computeMode === 'fargate' ? 'fargate' : 'ec2',
         ec2InstanceType: service.ec2InstanceType ?? 't3.small',
         requestedVcpu: Number(service.requestedVcpu ?? 0.5),
@@ -147,8 +152,8 @@ async function resolveServiceLifecycleMetrics(
     ).catch(() => null);
   }
 
-  let estimatedHourlyCostUsd = service.estimatedHourlyCostUsd ?? profile?.hourlyEstimateUsd ?? null;
-  let estimatedTotalCostUsd = service.estimatedTotalCostUsd
+  const estimatedHourlyCostUsd = service.estimatedHourlyCostUsd ?? profile?.hourlyEstimateUsd ?? null;
+  const estimatedTotalCostUsd = service.estimatedTotalCostUsd
     ?? (estimatedHourlyCostUsd !== null ? roundCurrency(estimatedHourlyCostUsd * expectedDurationHours, 2) : null);
 
   // Backfill newly computed estimates into Postgres so old and new services share stored baselines.
@@ -413,6 +418,7 @@ export async function getCostSummary(ownerId: string) {
       name: s.name,
       status: s.status,
       region: s.region,
+      environment: s.environment,
       computeMode: s.compute_mode,
       ec2InstanceType: s.ec2_instance_type,
       requestedVcpu: s.requested_vcpu != null ? Number(s.requested_vcpu) : undefined,
