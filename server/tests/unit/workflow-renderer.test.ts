@@ -31,6 +31,7 @@ describe('WorkflowRenderer', () => {
       expect(yaml).toContain('ECS_CLUSTER: order-service-cluster');
       expect(yaml).toContain('role-to-assume: arn:aws:iam::123456789012:role/scape-deploy-role');
       expect(yaml).toContain('uses: actions/checkout@v4');
+      expect(yaml).toContain('api/node/package.json');
     });
 
     it('renders static-frontend workflow YAML with S3 and CloudFront', async () => {

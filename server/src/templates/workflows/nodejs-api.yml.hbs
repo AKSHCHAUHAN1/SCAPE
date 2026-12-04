@@ -26,13 +26,29 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run tests
-        run: npm test
+      - name: Install dependencies and run tests
+        run: |
+          if [ -f package.json ]; then
+            NODE_DIR="."
+          elif [ -f api/node/package.json ]; then
+            NODE_DIR="api/node"
+          elif [ -f backend/package.json ]; then
+            NODE_DIR="backend"
+          elif [ -f server/package.json ]; then
+            NODE_DIR="server"
+          elif [ -f api/package.json ]; then
+            NODE_DIR="api"
+          else
+            echo "No package.json found" && exit 1
+          fi
+          cd "$NODE_DIR"
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+          npm test --if-present
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
