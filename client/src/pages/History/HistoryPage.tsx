@@ -100,7 +100,7 @@ export const HistoryPage: React.FC = () => {
     { label: 'Created', value: new Date(selectedService.createdAt).toLocaleString() },
     { label: 'Infrastructure started', value: selectedService.infrastructureStartedAt ? new Date(selectedService.infrastructureStartedAt).toLocaleString() : 'Not recorded' },
     { label: 'Decommissioned', value: selectedService.infrastructureDecommissionedAt ? new Date(selectedService.infrastructureDecommissionedAt).toLocaleString() : new Date(selectedService.updatedAt).toLocaleString() },
-    { label: 'Compute', value: selectedMeta.isApi ? `${selectedService.computeMode === 'ec2' ? `EC2 · ${selectedService.ec2InstanceType ?? 'custom'}` : 'Fargate'} · ${selectedService.requestedVcpu ?? 1} vCPU / ${selectedService.requestedMemoryGiB ?? 2} GiB` : 'S3 + CloudFront' },
+    { label: 'Compute', value: selectedMeta.isApi ? `${selectedService.computeMode === 'ec2' ? `EC2 · ${selectedService.ec2InstanceType ?? 'custom'}` : 'Fargate'} · ${selectedService.requestedVcpu ?? 1} vCPU / ${selectedService.requestedMemoryGiB ?? 2} GiB` : 'S3 Static Website' },
     ...(selectedMeta.isApi
       ? [{ label: 'Application', value: `${selectedService.includeDatabase ? 'RDS PostgreSQL' : 'Stateless'} · ${selectedService.healthCheckPath ?? '/health'}` }]
       : [{ label: 'Build output', value: `${selectedService.buildCommand ?? 'npm run build'} → ${selectedService.outputDirectory ?? 'dist'}/` }]),

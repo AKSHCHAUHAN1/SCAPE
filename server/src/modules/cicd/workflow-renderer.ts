@@ -135,9 +135,9 @@ jobs:
           role-to-assume: \${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${data.awsRegion || ''}
       - name: Deploy to S3
-        run: aws s3 sync dist/ s3://${data.s3BucketName || 'bucket'}/ --delete
+        run: aws s3 sync dist/ s3://${data.s3BucketName || 'bucket'}/ --delete${data.cloudFrontDistributionId ? `
       - name: Invalidate CloudFront
-        run: aws cloudfront create-invalidation --distribution-id ${data.cloudFrontDistributionId || 'DISTRIBUTION_ID'} --paths "/*"
+        run: aws cloudfront create-invalidation --distribution-id ${data.cloudFrontDistributionId} --paths "/*"` : ''}
 `;
 
 const FALLBACK_CONTAINER_API = (data: WorkflowTemplateData) => `name: Deploy — ${data.serviceName}

@@ -103,7 +103,7 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
         monthlyUsd: 1.5,
         hourlyUsd: 1.5 / 730,
         source: 'Reference baseline' as const,
-        breakdown: [{ label: 'S3 + CloudFront reference', hourlyUsd: 1.5 / 730 }],
+        breakdown: [{ label: 'S3 Website Hosting reference', hourlyUsd: 1.5 / 730 }],
       };
     }
 
@@ -323,16 +323,16 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
             </>
           ) : (
             <>
-              {/* Static Frontend: S3 + CloudFront */}
+              {/* Static Frontend: S3 Static Website Hosting */}
               <div className="flex items-center justify-between rounded-xl border border-primary/35 bg-primary-light/45 px-3.5 py-3 shadow-xs">
                 <div className="flex items-center gap-2.5">
                   <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-white">
                     <Cloud className="h-3.5 w-3.5" />
                   </span>
                   <div>
-                    <p className="text-xs font-bold text-text">Private S3 Bucket</p>
+                    <p className="text-xs font-bold text-text">Amazon S3 Static Bucket</p>
                     <p className="font-mono text-[10px] text-text-secondary">
-                      Origin synced from {outputDirectory || 'dist'}/ · versioning {envProfile.s3Versioning ? 'on' : 'suspended'}
+                      Synced from {outputDirectory || '.'}/ · versioning {envProfile.s3Versioning ? 'on' : 'suspended'}
                     </p>
                   </div>
                 </div>
@@ -358,9 +358,9 @@ export const TopologyPreview: React.FC<TopologyPreviewProps> = ({
                     <Globe className="h-3.5 w-3.5" />
                   </span>
                   <div>
-                    <p className="text-xs font-semibold text-text">CloudFront Global CDN</p>
+                    <p className="text-xs font-semibold text-text">S3 Static Website Endpoint</p>
                     <p className="font-mono text-[10px] text-text-muted">
-                      HTTPS edge caching · {envProfile.cloudfrontDefaultTtlSeconds}s default TTL + OAC
+                      HTTP direct origin hosting · index.html SPA routing
                     </p>
                   </div>
                 </div>

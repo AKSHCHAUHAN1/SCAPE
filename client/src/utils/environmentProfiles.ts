@@ -82,7 +82,7 @@ export function formatEnvironmentSummary(
 ): string {
   const p = ENVIRONMENT_PROFILES[environment];
   if (!isApi) {
-    return `${p.cloudfrontDefaultTtlSeconds}s CDN cache · S3 versioning ${p.s3Versioning ? 'enabled' : 'suspended'}`;
+    return `S3 website hosting · versioning ${p.s3Versioning ? 'enabled' : 'suspended'}`;
   }
   const dbPart = includeDatabase ? ` · ${p.rdsInstanceClass} (${p.rdsBackupRetentionDays}d backup)` : '';
   const insightsPart = p.containerInsights ? ' · Insights on' : '';

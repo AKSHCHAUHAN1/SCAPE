@@ -180,11 +180,11 @@ resource "aws_iam_role_policy" "provisioning" {
         Sid    = "ManageServiceWebsiteBucket"
         Effect = "Allow"
         Action = [
-          "s3:DeleteBucket", "s3:DeleteBucketTagging", "s3:Get*",
-          "s3:PutBucketPolicy",
-          "s3:DeleteBucketPolicy", "s3:PutBucketPublicAccessBlock", "s3:PutBucketOwnershipControls",
-          "s3:PutEncryptionConfiguration", "s3:PutBucketVersioning", "s3:PutBucketTagging",
-          "s3:ListBucket", "s3:ListBucketVersions"
+          "s3:Get*",
+          "s3:PutBucket*",
+          "s3:DeleteBucket*",
+          "s3:PutEncryptionConfiguration",
+          "s3:ListBucket*"
         ]
         Resource = "arn:aws:s3:::scape-frontend-$${aws:PrincipalTag/forge:service-id}"
       },

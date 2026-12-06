@@ -77,9 +77,9 @@ const TEMPLATE_META: Record<TechTemplateType, TechTemplateMeta> = {
   'static-frontend': {
     type: 'static-frontend',
     isApi: false,
-    runtimeLabel: 'Static SPA · S3 + CloudFront',
+    runtimeLabel: 'Static SPA · S3 Website',
     badgeText: 'Static Assets',
-    pipelineSummary: 'npm ci → build → S3 sync → CloudFront',
+    pipelineSummary: 'npm ci → build → S3 sync → Website',
     contractTitle: 'Static Frontend repository contract',
     contractItems: [
       'Include package.json and package-lock.json with a build script.',

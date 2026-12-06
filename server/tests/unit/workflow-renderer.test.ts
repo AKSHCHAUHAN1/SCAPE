@@ -52,6 +52,19 @@ describe('WorkflowRenderer', () => {
       expect(yaml).toContain('PUBLISH_DIR');
     });
 
+    it('renders S3-only static-frontend workflow YAML when CloudFront is disabled', async () => {
+      const yaml = await renderWorkflowYaml('static-frontend', {
+        serviceName: 'static-site',
+        awsRegion: 'ap-south-1',
+        s3BucketName: 'scape-frontend-123',
+        awsRoleArn: 'arn:aws:iam::123456789012:role/scape-deploy-role',
+      });
+
+      expect(yaml).toContain('S3_BUCKET: scape-frontend-123');
+      expect(yaml).toContain('aws s3 sync');
+      expect(yaml).not.toContain('cloudfront create-invalidation');
+    });
+
     it('renders python-api workflow YAML supporting root or nested backend requirements and python -m pytest', async () => {
       const yaml = await renderWorkflowYaml('python-api', {
         serviceName: 'psychospam-api',

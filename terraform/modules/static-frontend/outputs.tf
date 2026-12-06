@@ -1,13 +1,12 @@
 output "service_endpoint" {
-  description = "CloudFront distribution URL"
-  value       = "https://${aws_cloudfront_distribution.cdn.domain_name}"
+  description = "S3 static website HTTP endpoint URL"
+  value       = "http://${aws_s3_bucket_website_configuration.website.website_endpoint}"
 }
 
 output "resource_arns" {
   description = "List of ARNs for all provisioned resources"
   value = [
-    aws_s3_bucket.website.arn,
-    aws_cloudfront_distribution.cdn.arn
+    aws_s3_bucket.website.arn
   ]
 }
 
@@ -17,8 +16,8 @@ output "s3_bucket_name" {
 }
 
 output "cloudfront_distribution_id" {
-  description = "CloudFront Distribution ID (needed for invalidation)"
-  value       = aws_cloudfront_distribution.cdn.id
+  description = "No CloudFront distribution is used by S3 static website hosting"
+  value       = null
 }
 
 output "deploy_role_arn" {

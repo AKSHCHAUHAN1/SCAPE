@@ -267,7 +267,7 @@ const REFERENCE_RDS_HOURLY_USD: Record<'db.t3.micro' | 'db.t3.small', number> = 
   'db.t3.micro': 0.017,
   'db.t3.small': 0.034,
 };
-const REFERENCE_STATIC_HOURLY_USD = 1.5 / 730; // ~$1.50/mo S3 + CloudFront baseline
+const REFERENCE_STATIC_HOURLY_USD = 1.5 / 730; // ~$1.50/mo S3 static website baseline
 
 function getReferenceEc2HourlyUsd(instanceType: string | undefined, vcpu: number, memoryGiB: number): number {
   const key = (instanceType || 't3.small').trim().toLowerCase();
@@ -289,8 +289,8 @@ export function estimateReferenceServiceCost(input: ServiceCostEstimateInput): L
       source: 'reference_baseline',
       hourlyEstimateUsd: hourly,
       totalEstimateUsd: Number((hourly * input.expectedDurationHours).toFixed(2)),
-      components: [{ serviceName: 'Amazon S3 & CloudFront', hourlyUsd: hourly }],
-      includedResources: ['Amazon S3 static bucket', 'Amazon CloudFront CDN'],
+      components: [{ serviceName: 'Amazon S3 Website Hosting', hourlyUsd: hourly }],
+      includedResources: ['Amazon S3 static website bucket', 'Public S3 website HTTP endpoint'],
     };
   }
 

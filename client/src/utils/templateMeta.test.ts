@@ -22,7 +22,7 @@ describe('templateMeta helpers', () => {
 
     expect(staticMeta.isApi).toBe(false);
     expect(staticMeta.defaultOutputDirectory).toBe('dist');
-    expect(staticMeta.pipelineSummary).toContain('CloudFront');
+    expect(staticMeta.pipelineSummary).toContain('S3 sync');
   });
 
   it('infers template type from template name when templateType is absent', () => {

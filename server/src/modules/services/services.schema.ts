@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+const STATIC_FRONTEND_TEMPLATE_ID = 'c1d2e3f4-0002-4000-8000-000000000002';
+
 const fargateMemoryByVcpu: Record<number, number[]> = {
   0.25: [0.5, 1, 2],
   0.5: [1, 2, 3, 4],
@@ -51,6 +53,10 @@ export const createServiceSchema = z.object({
     .optional(),
   outputDirectory: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9._/-]+$/, 'Enter a valid relative output directory').optional(),
 }).superRefine((input, ctx) => {
+  if (input.templateId === STATIC_FRONTEND_TEMPLATE_ID) {
+    return;
+  }
+
   if (input.computeMode === 'ec2' && !input.ec2InstanceType) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,

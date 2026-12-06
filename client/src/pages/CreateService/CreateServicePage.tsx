@@ -303,20 +303,20 @@ export const CreateServicePage: React.FC = () => {
     setPreviewOnly(false);
     try {
       const templateId = selectedTemplateId || (templates[0]?.id as string);
-      const res = await createServiceMutation.mutateAsync({
+      const payload = {
         name: serviceName,
         templateId,
         repositoryUrl,
         expectedDurationHours,
         region,
         environment,
-        computeMode: selectedMeta.isApi ? computeMode : 'fargate',
-        ...(computeMode === 'ec2' && selectedMeta.isApi ? { ec2InstanceType } : {}),
-        requestedVcpu: effectiveVcpu,
-        requestedMemoryGiB: effectiveMemoryGiB,
-        workloadProfile: 'bursty',
         ...(selectedMeta.isApi
           ? {
+              computeMode,
+              ...(computeMode === 'ec2' ? { ec2InstanceType } : {}),
+              requestedVcpu: effectiveVcpu,
+              requestedMemoryGiB: effectiveMemoryGiB,
+              workloadProfile: 'bursty' as const,
               includeDatabase,
               containerPort,
               healthCheckPath: healthCheckPath.trim(),
@@ -324,9 +324,10 @@ export const CreateServicePage: React.FC = () => {
           : {
               includeDatabase: false,
               buildCommand: buildCommand.trim() || 'npm run build',
-              outputDirectory: outputDirectory.trim() || 'dist',
+              outputDirectory: outputDirectory.trim() || '.',
             }),
-      });
+      };
+      const res = await createServiceMutation.mutateAsync(payload);
 
       setCreatedServiceId(res.service.id);
       setCreatedJobId(res.job.id);
@@ -558,7 +559,7 @@ export const CreateServicePage: React.FC = () => {
                               );
                               const reason =
                                 serviceUseCase === 'website'
-                                  ? 'Serves built static assets from S3 + CloudFront CDN — no server or database needed.'
+                                  ? 'Serves built static assets from Amazon S3 Static Website Hosting — no server or database needed.'
                                   : serviceUseCase === 'container'
                                     ? 'Builds and runs your Dockerfile on ECS/EC2 behind a load balancer.'
                                     : serviceUseCase === 'api' && apiRuntime === 'python'
@@ -665,7 +666,28 @@ export const CreateServicePage: React.FC = () => {
                       </div>
 
                       {!selectedMeta.isApi ? (
-                        <section className="space-y-4"><div><p className="page-eyebrow">Static delivery</p><h3 className="mt-1 text-sm font-semibold text-text">Build and publish</h3><p className="mt-1 text-xs text-text-secondary">GitHub Actions builds your site and publishes the output to private S3 behind CloudFront.</p></div><div className="grid gap-4 sm:grid-cols-2"><div><label htmlFor="static-build-command" className="mb-1.5 block text-xs font-semibold text-text">Build command</label><input id="static-build-command" value={buildCommand} onChange={(event) => setBuildCommand(event.target.value)} placeholder="npm run build" className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text" /></div><div><label htmlFor="static-output-dir" className="mb-1.5 block text-xs font-semibold text-text">Publish output directory</label><input id="static-output-dir" value={outputDirectory} onChange={(event) => setOutputDirectory(event.target.value)} placeholder="dist" className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text" /></div></div></section>
+                        <section className="space-y-4">
+                          <div>
+                            <p className="page-eyebrow">Static delivery</p>
+                            <h3 className="mt-1 text-sm font-semibold text-text">Build and publish</h3>
+                            <p className="mt-1 text-xs text-text-secondary">
+                              GitHub Actions builds your site and publishes the output to Amazon S3 Static Website Hosting.
+                            </p>
+                          </div>
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            <div>
+                              <label htmlFor="static-build-command" className="mb-1.5 block text-xs font-semibold text-text">Build command</label>
+                              <input id="static-build-command" value={buildCommand} onChange={(event) => setBuildCommand(event.target.value)} placeholder="npm run build" className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text" />
+                            </div>
+                            <div>
+                              <label htmlFor="static-output-dir" className="mb-1.5 block text-xs font-semibold text-text">Publish output directory</label>
+                              <input id="static-output-dir" value={outputDirectory} onChange={(event) => setOutputDirectory(event.target.value)} placeholder="dist" className="w-full rounded-lg border border-border bg-bg-secondary px-3 py-2.5 font-mono text-sm text-text" />
+                            </div>
+                          </div>
+                          <p className="text-[11px] leading-5 text-text-muted">
+                            For Vite/React apps, keep <code className="font-mono text-text">npm run build</code> and <code className="font-mono text-text">dist</code>. For plain HTML/CSS/JS repos with <code className="font-mono text-text">index.html</code> at the root (no <code className="font-mono text-text">package.json</code>), keep the defaults or set output directory to <code className="font-mono text-text">.</code> — the build command is skipped automatically.
+                          </p>
+                        </section>
                       ) : (
                         <section className="space-y-5">
                           <div><p className="page-eyebrow">Service runtime</p><h3 className="mt-1 text-sm font-semibold text-text">Container and data</h3><p className="mt-1 text-xs text-text-secondary">Set the application port and the path the load balancer checks.</p></div>
@@ -826,7 +848,7 @@ export const CreateServicePage: React.FC = () => {
               <dl className="mt-8 grid grid-cols-1 gap-x-8 divide-y divide-border border-y border-border sm:grid-cols-2 sm:divide-y-0">
                 {[
                   ['Service', serviceName], ['Template', selectedTemplate?.name ?? '—'], ['AWS region', region], ['Environment', environment],
-                  ...(selectedMeta.isApi ? [['Compute', computeMode === 'ec2' ? `EC2 · ${ec2InstanceType}` : 'AWS Fargate'], ['Capacity', `${effectiveVcpu} vCPU · ${effectiveMemoryGiB} GiB`], ['Database', includeDatabase ? 'RDS PostgreSQL' : 'Stateless'], ['Health', `:${containerPort} ${healthCheckPath}`]] : [['Hosting', 'S3 + CloudFront'], ['Build', `${buildCommand} → ${outputDirectory}/`]]),
+                  ...(selectedMeta.isApi ? [['Compute', computeMode === 'ec2' ? `EC2 · ${ec2InstanceType}` : 'AWS Fargate'], ['Capacity', `${effectiveVcpu} vCPU · ${effectiveMemoryGiB} GiB`], ['Database', includeDatabase ? 'RDS PostgreSQL' : 'Stateless'], ['Health', `:${containerPort} ${healthCheckPath}`]] : [['Hosting', 'S3 Static Website'], ['Build', `${buildCommand} → ${outputDirectory}/`]]),
                 ].map(([label, value]) => <div key={label} className="border-border py-4"><dt className="font-mono text-[9px] uppercase tracking-wider text-text-muted">{label}</dt><dd className="mt-1 break-words text-sm font-semibold text-text">{value}</dd></div>)}
               </dl>
               <div className="mt-7 flex flex-col-reverse justify-between gap-3 sm:flex-row"><button type="button" onClick={() => setCurrentStep(2)} className="text-sm font-semibold text-text-secondary hover:text-text">Edit configuration</button><button type="button" onClick={() => { setPreviewOnly(false); setCurrentStep(1); }} className="gpu-interactive min-h-11 rounded-full bg-primary px-5 text-sm font-bold text-white hover:bg-primary-hover">Start another preview</button></div>

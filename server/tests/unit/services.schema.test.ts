@@ -41,6 +41,18 @@ describe('createServiceSchema', () => {
     }).success).toBe(false);
   });
 
+  it('ignores Fargate CPU and memory constraints for static-frontend services', () => {
+    expect(createServiceSchema.safeParse({
+      ...baseInput,
+      templateId: 'c1d2e3f4-0002-4000-8000-000000000002',
+      computeMode: 'fargate',
+      requestedVcpu: 2,
+      requestedMemoryGiB: 2,
+      buildCommand: 'npm run build',
+      outputDirectory: '.',
+    }).success).toBe(true);
+  });
+
   it('requires an HTTPS GitHub repository and a bounded expected duration', () => {
     expect(createServiceSchema.safeParse({
       ...baseInput,

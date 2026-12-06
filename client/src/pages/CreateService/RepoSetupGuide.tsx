@@ -95,7 +95,7 @@ EXPOSE ${port}
     'static-frontend': {
       id: 'static-frontend',
       label: 'Static Frontend',
-      summary: 'React, Vite, Next static export, Vue, or plain HTML/CSS/JS served via S3 + CloudFront.',
+      summary: 'React, Vite, Next static export, Vue, or plain HTML/CSS/JS served via Amazon S3 Website Hosting.',
       locations: 'package.json in root, client/, frontend/, web/, app/ — or plain index.html in root',
       checklist: [
         `For Vite/React/SPA apps: include a build script in package.json that writes index.html into ${outputDir}/.`,

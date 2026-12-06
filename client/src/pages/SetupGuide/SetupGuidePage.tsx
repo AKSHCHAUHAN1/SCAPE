@@ -43,7 +43,7 @@ const TEMPLATE_GUIDE: Array<{
   {
     name: 'Static Frontend',
     useWhen: 'React, Vite, Vue, or static HTML/CSS/JS bundles built into dist/ or build/.',
-    provisions: 'Private S3 bucket + CloudFront HTTPS CDN (~$1.50/mo baseline, no DB/ALB).',
+    provisions: 'Amazon S3 Static Website Hosting (~$1.50/mo baseline, no DB/ALB).',
     skipWhen: 'Your app requires server-side API routes or SSR compute.',
   },
 ];
@@ -201,7 +201,7 @@ export const SetupGuidePage: React.FC = () => {
                         • Container Insights: {profile.containerInsights ? 'enabled' : 'disabled'} · ALB drain {profile.albDeregistrationDelaySeconds}s
                       </li>
                       <li>
-                        • Static CDN TTL: {profile.cloudfrontDefaultTtlSeconds}s · S3 versioning {profile.s3Versioning ? 'on' : 'suspended'}
+                        • Static S3 website hosting · versioning {profile.s3Versioning ? 'on' : 'suspended'}
                       </li>
                     </ul>
                   </div>

@@ -36,7 +36,7 @@ describe('environmentProfiles', () => {
     expect(prodApi).toContain('Insights on');
 
     const devStatic = formatEnvironmentSummary('development', false, false);
-    expect(devStatic).toContain('60s CDN cache');
+    expect(devStatic).toContain('S3 website hosting');
     expect(devStatic).toContain('suspended');
   });
 });

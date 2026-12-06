@@ -94,6 +94,8 @@ function resolveTemplateDefaults(templateType: string, input: CreateServiceInput
     return {
       computeMode: 'fargate' as const,
       ec2InstanceType: null,
+      requestedVcpu: 0.5,
+      requestedMemoryGiB: 1,
       includeDatabase: false,
       containerPort: 3000,
       healthCheckPath: '/',
@@ -110,6 +112,8 @@ function resolveTemplateDefaults(templateType: string, input: CreateServiceInput
   return {
     computeMode: input.computeMode ?? 'fargate',
     ec2InstanceType: input.computeMode === 'ec2' ? (input.ec2InstanceType ?? null) : null,
+    requestedVcpu: input.requestedVcpu ?? 0.5,
+    requestedMemoryGiB: input.requestedMemoryGiB ?? 1,
     includeDatabase: input.includeDatabase ?? defaultDb,
     containerPort: input.containerPort ?? 3000,
     healthCheckPath: input.healthCheckPath || '/health',
@@ -129,9 +133,6 @@ export async function createService(
   input: CreateServiceInput,
   userId: string,
 ) {
-  const computeMode = input.computeMode ?? 'fargate';
-  const requestedVcpu = input.requestedVcpu ?? 0.5;
-  const requestedMemoryGiB = input.requestedMemoryGiB ?? 1;
   const workloadProfile = input.workloadProfile ?? 'bursty';
   const environment = input.environment ?? 'development';
 
@@ -148,6 +149,8 @@ export async function createService(
 
   const templateType = String(template.rows[0].template_type || 'nodejs-api');
   const templateDefaults = resolveTemplateDefaults(templateType, input);
+  const resolvedVcpu = templateDefaults.requestedVcpu;
+  const resolvedMemoryGiB = templateDefaults.requestedMemoryGiB;
 
   // Check duplicate active/non-decommissioned service name for this account.
   // Decommissioned service names can be reused in new services.
@@ -180,8 +183,8 @@ export async function createService(
       environment,
       templateDefaults.computeMode,
       templateDefaults.ec2InstanceType,
-      requestedVcpu,
-      requestedMemoryGiB,
+      resolvedVcpu,
+      resolvedMemoryGiB,
       workloadProfile,
       repository.htmlUrl,
       input.expectedDurationHours,
@@ -217,8 +220,8 @@ export async function createService(
       environment,
       computeMode: templateDefaults.computeMode,
       ec2InstanceType: templateDefaults.ec2InstanceType ?? undefined,
-      requestedVcpu,
-      requestedMemoryGiB,
+      requestedVcpu: resolvedVcpu,
+      requestedMemoryGiB: resolvedMemoryGiB,
       workloadProfile,
       includeDatabase: templateDefaults.includeDatabase,
       containerPort: templateDefaults.containerPort,
@@ -253,10 +256,10 @@ export async function createService(
       templateId: input.templateId,
       region: input.region,
       environment,
-      computeMode,
-      ec2InstanceType: input.ec2InstanceType,
-      requestedVcpu,
-      requestedMemoryGiB,
+      computeMode: templateDefaults.computeMode,
+      ec2InstanceType: templateDefaults.ec2InstanceType,
+      requestedVcpu: resolvedVcpu,
+      requestedMemoryGiB: resolvedMemoryGiB,
       workloadProfile,
       repositoryUrl: repository.htmlUrl,
       expectedDurationHours: input.expectedDurationHours,
@@ -357,9 +360,10 @@ export async function getServiceHealth(serviceId: string, ownerId: string) {
     return { status: 'unknown' as const, checkedAt, latencyMs: null, statusCode: null };
   }
 
-  const isAlb = target.hostname.endsWith('.elb.amazonaws.com') || target.hostname.includes('.elb.') && target.hostname.endsWith('.amazonaws.com');
+  const isAlb = target.hostname.endsWith('.elb.amazonaws.com') || (target.hostname.includes('.elb.') && target.hostname.endsWith('.amazonaws.com'));
   const isCloudFront = target.hostname.endsWith('.cloudfront.net');
-  if (!['http:', 'https:'].includes(target.protocol) || (!isAlb && !isCloudFront)) {
+  const isS3Website = /(?:^|\.)s3-website[.-][a-z0-9-]+\.amazonaws\.com$/.test(target.hostname);
+  if (!['http:', 'https:'].includes(target.protocol) || (!isAlb && !isCloudFront && !isS3Website)) {
     return { status: 'unknown' as const, checkedAt, latencyMs: null, statusCode: null };
   }
 

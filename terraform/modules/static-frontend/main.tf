@@ -1,5 +1,5 @@
 # Static Frontend Module
-# Provisions a static website hosting stack on AWS
+# Provisions a static website hosting stack on Amazon S3 Static Website Hosting
 
 data "aws_caller_identity" "current" {}
 
@@ -16,18 +16,12 @@ locals {
   environment_profiles = {
     development = {
       s3_versioning_status = "Suspended"
-      cf_default_ttl       = 60
-      cf_max_ttl           = 300
     }
     staging = {
       s3_versioning_status = "Enabled"
-      cf_default_ttl       = 300
-      cf_max_ttl           = 3600
     }
     production = {
       s3_versioning_status = "Enabled"
-      cf_default_ttl       = 3600
-      cf_max_ttl           = 86400
     }
   }
   env_profile = lookup(local.environment_profiles, var.environment, local.environment_profiles["development"])
@@ -40,7 +34,7 @@ locals {
   })
 }
 
-# 1. S3 Bucket for static files
+# 1. S3 Bucket for static website files
 resource "aws_s3_bucket" "website" {
   bucket        = "scape-frontend-${var.service_id}"
   force_destroy = true
@@ -51,9 +45,16 @@ resource "aws_s3_bucket_public_access_block" "website" {
   bucket = aws_s3_bucket.website.id
 
   block_public_acls       = true
-  block_public_policy     = true
   ignore_public_acls      = true
-  restrict_public_buckets = true
+  block_public_policy     = false
+  restrict_public_buckets = false
+}
+
+resource "aws_s3_bucket_ownership_controls" "website" {
+  bucket = aws_s3_bucket.website.id
+  rule {
+    object_ownership = "BucketOwnerEnforced"
+  }
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "website" {
@@ -72,75 +73,40 @@ resource "aws_s3_bucket_versioning" "website" {
   }
 }
 
-# 2. CloudFront Origin Access Identity
-resource "aws_cloudfront_origin_access_identity" "oai" {
-  comment = "OAI for ${local.service_slug}"
+# 2. Static Website Hosting configuration (index.html + SPA fallback)
+resource "aws_s3_bucket_website_configuration" "website" {
+  bucket = aws_s3_bucket.website.id
+
+  index_document {
+    suffix = "index.html"
+  }
+
+  error_document {
+    key = "index.html"
+  }
 }
 
-# 3. S3 Bucket Policy (Allow CloudFront OAI to read objects)
+# 3. Public read-only bucket policy required for S3 static website endpoints
 data "aws_iam_policy_document" "s3_policy" {
   statement {
+    sid       = "PublicReadStaticWebsite"
     actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.website.arn}/*"]
 
     principals {
-      type        = "AWS"
-      identifiers = [aws_cloudfront_origin_access_identity.oai.iam_arn]
+      type        = "*"
+      identifiers = ["*"]
     }
   }
 }
 
 resource "aws_s3_bucket_policy" "website" {
-  bucket = aws_s3_bucket.website.id
-  policy = data.aws_iam_policy_document.s3_policy.json
+  bucket     = aws_s3_bucket.website.id
+  policy     = data.aws_iam_policy_document.s3_policy.json
+  depends_on = [aws_s3_bucket_public_access_block.website]
 }
 
-# 4. CloudFront Distribution
-resource "aws_cloudfront_distribution" "cdn" {
-  origin {
-    domain_name = aws_s3_bucket.website.bucket_regional_domain_name
-    origin_id   = "S3-${aws_s3_bucket.website.id}"
-
-    s3_origin_config {
-      origin_access_identity = aws_cloudfront_origin_access_identity.oai.cloudfront_access_identity_path
-    }
-  }
-
-  enabled             = true
-  is_ipv6_enabled     = true
-  default_root_object = "index.html"
-
-  default_cache_behavior {
-    allowed_methods  = ["GET", "HEAD", "OPTIONS"]
-    cached_methods   = ["GET", "HEAD"]
-    target_origin_id = "S3-${aws_s3_bucket.website.id}"
-
-    forwarded_values {
-      query_string = false
-      cookies {
-        forward = "none"
-      }
-    }
-
-    viewer_protocol_policy = "redirect-to-https"
-    min_ttl                = 0
-    default_ttl            = local.env_profile.cf_default_ttl
-    max_ttl                = local.env_profile.cf_max_ttl
-  }
-
-  restrictions {
-    geo_restriction {
-      restriction_type = "none"
-    }
-  }
-
-  viewer_certificate {
-    cloudfront_default_certificate = true
-  }
-
-  tags = local.tags
-}
-
+# 4. Scoped GitHub Actions OIDC deploy role (S3 sync only)
 resource "aws_iam_role" "github_deploy" {
   name = "${local.service_slug}-github-deploy"
   path = "/scape/services/"
@@ -179,11 +145,6 @@ resource "aws_iam_role_policy" "github_deploy" {
         Effect   = "Allow"
         Action   = ["s3:AbortMultipartUpload", "s3:DeleteObject", "s3:PutObject"]
         Resource = "${aws_s3_bucket.website.arn}/*"
-      },
-      {
-        Effect   = "Allow"
-        Action   = ["cloudfront:CreateInvalidation"]
-        Resource = aws_cloudfront_distribution.cdn.arn
       }
     ]
   })

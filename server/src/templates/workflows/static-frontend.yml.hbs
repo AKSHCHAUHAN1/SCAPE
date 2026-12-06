@@ -8,7 +8,7 @@ on:
 env:
   AWS_REGION: {{ awsRegion }}
   S3_BUCKET: {{#if s3BucketName}}{{ s3BucketName }}{{else}}{{ s3Bucket }}{{/if}}
-  CLOUDFRONT_DISTRIBUTION_ID: {{#if cloudFrontDistributionId}}{{ cloudFrontDistributionId }}{{else}}{{ cloudfrontDistributionId }}{{/if}}
+  {{#if cloudFrontDistributionId}}CLOUDFRONT_DISTRIBUTION_ID: {{ cloudFrontDistributionId }}{{else if cloudfrontDistributionId}}CLOUDFRONT_DISTRIBUTION_ID: {{ cloudfrontDistributionId }}{{/if}}
 
 permissions:
   id-token: write
@@ -71,8 +71,16 @@ jobs:
       - name: Deploy to S3
         run: aws s3 sync "$PUBLISH_DIR/" "s3://$S3_BUCKET/" --delete --exclude ".git/*" --exclude ".github/*"
 
+      {{#if cloudFrontDistributionId}}
       - name: Invalidate CloudFront cache
         run: |
           aws cloudfront create-invalidation \
             --distribution-id $CLOUDFRONT_DISTRIBUTION_ID \
             --paths "/*"
+      {{else if cloudfrontDistributionId}}
+      - name: Invalidate CloudFront cache
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id $CLOUDFRONT_DISTRIBUTION_ID \
+            --paths "/*"
+      {{/if}}
